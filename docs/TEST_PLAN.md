@@ -2,6 +2,10 @@
 
 No public release should be marked ready until the critical tests below pass on a disposable GitHub account and a separate Android device.
 
+## Current automated checks
+
+The initial Python unit tests, source compilation and CLI help check run in GitHub Actions. Latest verified run: [Installer tests #5](https://github.com/Romangold999/pushbridge-installer/actions/runs/47726805094), conclusion: success. These checks do not prove live GitHub OAuth, repository provisioning, tunnl.gg registration or device delivery.
+
 ## A. Environment preflight
 
 - [ ] Reject execution outside Termux with a clear explanation.
@@ -13,7 +17,10 @@ No public release should be marked ready until the critical tests below pass on 
 
 ## B. GitHub Device Flow
 
-- [ ] Start Device Flow with the configured public Client ID.
+- [x] Unit-test Device Flow pending, slow_down, success and access-denied handling with mocked HTTP responses.
+- [x] Unit-test refresh-token rotation.
+- [x] Unit-test local token-store round trip and restrictive file modes.
+- [ ] Start Device Flow with the configured public Client ID against GitHub.
 - [ ] Display the verification URL and user code clearly.
 - [ ] Respect the server-provided polling interval.
 - [ ] Handle pending, slow_down, expired, denied and network error responses.
@@ -25,7 +32,10 @@ No public release should be marked ready until the critical tests below pass on 
 
 ## C. Repository provisioning
 
-- [ ] Create a private repository by default.
+- [x] Unit-test private repository request payload and API error permission reporting.
+- [x] Unit-test branch creation request and base SHA selection.
+- [x] Unit-test UTF-8 file content encoding.
+- [ ] Create a private repository against a disposable GitHub account.
 - [ ] Allow public visibility only after an explicit user choice.
 - [ ] Create the expected branch and required files.
 - [ ] Create/update workflow files only with the required permission.
