@@ -157,6 +157,7 @@ case "${1:-status}" in
     if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
       kill -TERM "$(cat "$PID")" 2>/dev/null || true
       sleep 2
+      rm -f "$PID"
     fi
     echo "Открой ссылку tunnl.gg, которую покажет SSH, и подтверди регистрацию этого ключа."
     ssh -t -i "$KEY" -o IdentitiesOnly=yes -o UserKnownHostsFile="$KNOWN" -o StrictHostKeyChecking=yes link@proxy.tunnl.gg || { echo "Регистрация ключа не завершена."; exit 1; }
