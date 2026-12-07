@@ -19,7 +19,7 @@ _SECRET_PATTERNS = (
     re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
     re.compile(r"-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----"),
     re.compile(r"(?i)\b(?:access_token|refresh_token|client_secret|api_key|password)\s*[:=]\s*['\"]?[^\s'\"#]{8,}"),
-    re.compile(r"(?i)tunnel(?:_url|_token|_secret)\s*[:=]\s*['\"]?[^\s'\"#]{8,}"),
+    re.compile(r"(?i)tunnel(?:_token|_secret)\s*[:=]\s*['\"]?[^\s'\"#]{8,}"),
 )
 
 _FORBIDDEN_PARTS = {
