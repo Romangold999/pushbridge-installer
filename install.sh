@@ -1,11 +1,27 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 start_pushbridge() {
+  local existing_url log_bytes
+  existing_url="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
+import json,sys
+try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
+except Exception: print("")
+PY
+)"
+  if [[ -n "$existing_url" ]] && curl -fsS --max-time 5 "$existing_url/health" >/dev/null 2>&1; then
+    say "PushBridge уже работает: $existing_url"
+    return 0
+  fi
+  if pushbridge status 2>/dev/null | grep -q "RUNNING"; then
+    say "Перезапускаю не отвечающий туннель..."
+    pushbridge stop || true
+    sleep 2
+  fi
+  log_bytes="$(wc -c < "$HOME/.config/pushbridge/bridge.log" 2>/dev/null || echo 0)"
   say "Автоматически запускаю PushBridge и подключаю бесплатный туннель tunnl.gg..."
-  command -v pushbridge >/dev/null 2>&1 || fail "Команда pushbridge не установлена."
   pushbridge start || fail "Не удалось запустить PushBridge. Проверь pushbridge logs."
   for _ in $(seq 1 60); do
-    if grep -q "Customer tunnel URL written" "$HOME/.config/pushbridge/bridge.log" 2>/dev/null; then
+    if tail -c "+$((log_bytes + 1))" "$HOME/.config/pushbridge/bridge.log" 2>/dev/null | grep -q "Customer tunnel URL written"; then
       URL="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
 import json,sys
 try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
