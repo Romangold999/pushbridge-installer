@@ -1,4 +1,6 @@
 import ast
+import importlib.util
+import json
 import subprocess
 import tempfile
 import unittest
@@ -67,6 +69,28 @@ class RuntimePortabilityTests(unittest.TestCase):
             script.flush()
             result = subprocess.run(["bash", "-n", script.name], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_command_journal_fails_closed_when_corrupt(self):
+        spec = importlib.util.spec_from_file_location("pushbridge_daemon_test", ROOT / "runtime/bridge.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as directory:
+            module.JOURNAL = str(ROOT / directory / "journal.json")
+            Path(module.JOURNAL).write_text("{broken", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                module.journal()
+
+    def test_command_journal_keeps_replay_history(self):
+        spec = importlib.util.spec_from_file_location("pushbridge_daemon_test2", ROOT / "runtime/bridge.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as directory:
+            module.JOURNAL = str(ROOT / directory / "journal.json")
+            journal = {"last_sequence": 150, "items": [
+                {"id": f"cmd-{i}", "sequence": i, "status": "completed"} for i in range(1, 151)
+            ], "active": None}
+            module.savejournal(journal)
+            self.assertEqual(len(module.journal()["items"]), 150)
 
     def test_installer_prints_supported_lifecycle_commands(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
