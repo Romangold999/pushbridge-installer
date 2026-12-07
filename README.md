@@ -39,7 +39,24 @@ The installer also requests GitHub's additional `workflow` OAuth scope so it can
 8. Run `pushbridge register` and finish tunnl.gg's browser/email confirmation.
 9. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.
 
-## Agent Loop (resumable task journal)\n\nThe installer adds an optional, separate Agent Loop sidecar. It records a goal, current step, result, analysis, next action, checkpoints and one of five states: `RUNNING`, `WAITING_CHATGPT`, `WAITING_APPROVAL`, `COMPLETED`, `NEED_RECOVERY`. The work cycle is **command → result → analysis → next command**. On a new chat, ChatGPT can resume by reading `pushbridge-agent show`.\n\nThe sidecar does not modify `bridge.py`, the command queue, GitHub Actions or the tunnel; it does not execute shell commands itself and cannot autonomously wake ChatGPT. It only stores a private local journal (directory mode `0700`, state file mode `0600`).\n\nCommands:\n\n- `pushbridge-agent init --goal 'Describe the goal'` — initialize a task.\n- `pushbridge-agent show` — display saved state for resumption.\n- `pushbridge-agent update --result '...' --analysis '...' --next-action '...' --status RUNNING --advance` — save a checkpoint and move to the next step.\n- `pushbridge-agent update --status WAITING_APPROVAL` — pause for approval.\n- `pushbridge-agent update --status WAITING_CHATGPT` — wait for the next ChatGPT session.\n- `pushbridge-agent update --status NEED_RECOVERY` — mark an interrupted or failed task.\n- `pushbridge-agent update --status COMPLETED` — mark completion.\n- `rollback-agent-loop` — remove only the Agent Loop sidecar and its local journal; it does not stop or alter PushBridge core, keys, config, repository or tunnel.\n\n## Lifecycle commands
+## Agent Loop (resumable task journal)
+
+The installer adds an optional, separate Agent Loop sidecar. It records a goal, current step, result, analysis, next action, checkpoints and one of five states: `RUNNING`, `WAITING_CHATGPT`, `WAITING_APPROVAL`, `COMPLETED`, `NEED_RECOVERY`. The work cycle is **command → result → analysis → next command**. On a new chat, ChatGPT can resume by reading `pushbridge-agent show`.
+
+The sidecar does not modify `bridge.py`, the command queue, GitHub Actions or the tunnel; it does not execute shell commands itself and cannot autonomously wake ChatGPT. It only stores a private local journal (directory mode `0700`, state file mode `0600`).
+
+Commands:
+
+- `pushbridge-agent init --goal 'Describe the goal'` — initialize a task.
+- `pushbridge-agent show` — display saved state for resumption.
+- `pushbridge-agent update --result '...' --analysis '...' --next-action '...' --status RUNNING --advance` — save a checkpoint and move to the next step.
+- `pushbridge-agent update --status WAITING_APPROVAL` — pause for approval.
+- `pushbridge-agent update --status WAITING_CHATGPT` — wait for the next ChatGPT session.
+- `pushbridge-agent update --status NEED_RECOVERY` — mark an interrupted or failed task.
+- `pushbridge-agent update --status COMPLETED` — mark completion.
+- `rollback-agent-loop` — remove only the Agent Loop sidecar and its local journal; it does not stop or alter PushBridge core, keys, config, repository or tunnel.
+
+## Lifecycle commands
 
 - `pushbridge register` — register the device's SSH public key with tunnl.gg.
 - `pushbridge start` — start the local listener and reconnecting reverse tunnel.
