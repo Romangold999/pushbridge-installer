@@ -31,6 +31,7 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn("curl --version", source)
         self.assertIn("git ls-remote https://github.com/Romangold999/pushbridge-installer.git HEAD", source)
         self.assertLess(source.index("if [[ -e \"$CONFIG\" ]]"), source.index("create-repo"))
+        self.assertIn("SSH-ключи PushBridge без config.json", source)
 
     def test_readme_documents_broken_curl_bootstrap_recovery(self):
         source = (ROOT / "README.md").read_text(encoding="utf-8")
