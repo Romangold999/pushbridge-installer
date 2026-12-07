@@ -16,7 +16,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile Python source
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src tests runtime
       - name: Check bootstrap shell syntax
         run: bash -n install.sh
       - name: Check CLI entry point
