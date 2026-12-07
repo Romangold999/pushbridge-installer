@@ -1,117 +1,100 @@
 # Installer design and provisioning flow
 
-**Status:** design baseline, 7 December 2026. This document describes the intended implementation; unchecked steps are not implemented yet.
+**Status:** revised 7 December 2026. Design decisions are binding; unchecked implementation steps are not complete.
 
 ## 1. Product boundary
 
-The installer creates a separate PushBridge instance for each customer. It must not clone or reuse the developer's live repository, token, SSH key, tunnel URL, local config or task journal.
+Each customer gets an independent PushBridge instance. Never reuse the maintainer's GitHub session, repository, SSH key, tunnel URL, local config or journal.
 
-The existing event-driven implementation in `Romangold999/termux-bridge`, branch `push-bridge`, is the protocol reference only. The installer repository is a separate project.
+The existing event-driven implementation in `Romangold999/termux-bridge`, branch `push-bridge`, is a read-only protocol reference.
 
-## 2. Target customer experience
+## 2. Mandatory decisions
 
-1. Customer opens Termux on Android and runs the published installer command.
-2. Installer verifies that it is running inside Termux, checks Android architecture and available storage, and explains required Android companion apps.
-3. Installer checks required command-line tools and installs only missing packages after displaying the package plan.
-4. Installer starts GitHub App Device Flow. Customer opens `https://github.com/login/device`, enters the short-lived user code and approves the app.
-5. Installer receives a user access token, checks the authenticated account and required permissions, and stores credentials with restrictive local file permissions. No token is printed or committed.
-6. Installer asks whether the new personal repository should be private or public; default should be private.
-7. Installer creates a dedicated repository under the customer's GitHub account and uploads the reviewed bridge source, workflow and configuration templates.
-8. Installer generates a new Ed25519 SSH key pair locally. The private key remains on the customer's device. It verifies the tunnl.gg server host key against a pinned fingerprint before registration.
-9. Customer completes the tunnl.gg registration flow (email/browser confirmation may be required). This step must be explained as a separate provider registration, not implied to be covered by GitHub authorization.
-10. Installer configures the customer's repository and workflow with the actual tunnel URL, enables the required GitHub Actions permissions, and starts the daemon.
-11. Installer performs an end-to-end health and command test, waits for the matching result ID/sequence, and only then reports success.
+1. **Customer repository visibility is PUBLIC, always.** The installer must not offer a private option and must verify GitHub reports `private=false` / `visibility=public`.
+2. **No dedicated GitHub App.** Customer authentication and repository provisioning use the official GitHub CLI (`gh`) installed on the customer's Termux device.
+3. **Dependencies first.** The bootstrap must verify Termux and install `git`, `python`, `openssh`, `curl` and `gh` with Termux's `pkg` before invoking any `gh` command.
+4. **OIDC remains.** GitHub Actions OIDC is used later to authenticate workflow-to-device dispatch. It is not the same thing as GitHub CLI login.
 
-## 3. GitHub authorization
+## 3. Customer installation sequence
 
-Use a dedicated GitHub App owned by the product maintainer. Enable Device Flow in the app settings. The public Client ID may be included in the installer; the App private key must never be embedded in the installer or distributed to customers.
+1. Customer opens Termux and runs the published one-line bootstrap.
+2. Bootstrap verifies `$PREFIX`, `pkg`, Android and ABI; it stops with an explanation if this is not Termux.
+3. Bootstrap updates package metadata and installs only the required packages that are missing. It must not invoke `gh` before checking/installing it.
+4. Bootstrap downloads the installer source from this public repository and invokes its CLI.
+5. CLI runs `gh auth login --hostname github.com --git-protocol https --web`. GitHub CLI displays a one-time code and device-login URL; the customer approves access in their browser.
+6. CLI verifies the active account with `gh api user`. It must not print or export the OAuth token.
+7. CLI creates the customer's repository with `gh repo create NAME --public` (never `--private`), then reads repository metadata and verifies public visibility.
+8. Installer creates the dedicated branch and uploads the reviewed runtime/workflow files.
+9. Installer generates a unique Ed25519 SSH key pair locally. The private key remains on the customer's device. It verifies tunnl.gg host fingerprint before registration.
+10. Customer completes the separate tunnl.gg registration/confirmation process.
+11. Installer configures the workflow's HTTPS tunnel endpoint, OIDC permissions and repository/ref validation.
+12. A harmless end-to-end test is run; success is reported only after the matching result ID, sequence and exit code are verified.
 
-The Device Flow sequence is:
-- POST to `https://github.com/login/device/code` with the app Client ID;
-- show `user_code` and `verification_uri` to the customer;
-- poll `https://github.com/login/oauth/access_token` at or above the returned interval;
-- handle `authorization_pending`, `slow_down`, `expired_token`, `access_denied` and network failures;
-- store the returned user access token and refresh token securely;
-- refresh expiring access tokens and handle revocation/refresh-token expiry.
+## 4. Why public repositories
 
-The GitHub App token is not a GitHub Actions OIDC token. The former authorizes provisioning API calls; the latter authenticates workflow-to-device dispatch at runtime.
+Public GitHub repositories are required by the product's cost model. GitHub Actions usage for standard GitHub-hosted runners in public repositories is free, subject to GitHub's applicable product limits and policies. This is not a blanket guarantee that every GitHub service or third-party tunnel is free.
 
-### Permission baseline to validate
+Public means anyone can read repository contents, commits, workflow files, command files and result files. Therefore:
+- never commit tokens, passwords, OAuth credentials, SSH private keys, tunnel credentials or personal data;
+- never treat command/result JSON as secret or encrypted;
+- validate every incoming command independently;
+- use repository/ref-bound OIDC claims and replay protection;
+- document that anyone can inspect public source and public operational metadata.
 
-Request only the minimum permissions that the tested API sequence needs:
-- **Repository creation: write** for the authenticated-user repository creation endpoint (verify the exact permission label in the current GitHub App settings);
-- repository **Contents: write** to create/update bridge files;
-- repository **Workflows: write** if the installer must create or update workflow files through the Contents API;
-- repository **Actions: read** only if required for end-to-end run inspection;
-- repository **Metadata: read** (GitHub's baseline repository metadata permission).
+The installer must hard-fail if GitHub reports a private repository. Do not silently continue with a private repo.
 
-The current GitHub permissions reference lists `POST /user/repos` under **Repository creation: write**. The repository-creation endpoint documentation also lists an Administration-write alternative; prefer the narrower Repository creation permission when GitHub accepts it. The Contents endpoint requires Contents write, and workflow-file writes may additionally require Workflows write. Confirm the final combination by inspecting GitHub's `X-Accepted-GitHub-Permissions` response header and testing on a disposable account. Do not request broad Administration access merely to create repositories. A user access token is limited by both the app's granted permissions and the user's own permissions.
+## 5. GitHub CLI versus GitHub App
 
-## 4. Per-customer repository model
+The GitHub CLI is installed on-device; it is not assumed to exist in a fresh Termux environment. The bootstrap installs it first using `pkg`. The user then authenticates their own GitHub account through the CLI's Device Flow.
 
-Each customer gets:
-- their own repository, private by default;
-- a dedicated branch for the event-driven bridge (initially `push-bridge`);
-- their own `command.json` and `result.json`;
-- their own workflow with OIDC permission `id-token: write`;
-- their own SSH key and tunnel URL;
-- their own local config, logs and replay-protection journal.
+A product-owned GitHub App is not required for this model. GitHub CLI authorization may grant broader user-account scopes than a narrowly permissioned GitHub App; explain the requested scopes and do not claim the CLI is inherently more restrictive.
 
-The repository owner/name and branch must be configuration values passed into the daemon. Do not hardcode `Romangold999/termux-bridge` in the customer runtime.
+The installer must never read credentials from the maintainer's device or copy a developer's `gh` session to customers.
 
-Never put customer tokens, private keys, passwords, refresh tokens or personal data in Git. Command and result JSON must be treated as visible to anyone with repository read access; private repositories are the default, but are not an end-to-end encrypted secret store.
+## 6. OIDC runtime authentication
 
-## 5. Runtime protocol to preserve
+GitHub Actions requests a short-lived OIDC identity token with audience `termux-push-bridge` (`id-token: write`). The phone validates issuer, audience, signature, repository, branch/ref, event, time claims and replay controls before processing the event.
 
-The intended chain remains:
+OIDC is separate from the GitHub CLI login:
+- CLI login authorizes the user to create and populate their repository.
+- OIDC authenticates a GitHub Actions workflow when it sends a runtime event to the phone.
+
+## 7. Termux dependency bootstrap
+
+Required baseline packages:
+- `git`
+- `python`
+- `openssh`
+- `curl`
+- `gh` (GitHub CLI)
+
+The bootstrap must:
+- verify it is running in Termux (for example, `$PREFIX` points inside `/data/data/com.termux/files/usr` and `pkg` exists);
+- run `pkg update` and install missing packages;
+- verify each executable after installation;
+- stop on package-manager failure and show the failed package;
+- be safe to rerun;
+- never change or stop an existing PushBridge process/tunnel during installer development or upgrade without explicit user confirmation.
+
+Android companion apps such as Termux:API or Termux:Boot cannot be silently installed by a shell script. Detect and explain them only if selected features require them.
+
+## 8. Runtime protocol to preserve
+
 1. Controller writes one `ready` command to the configured repository.
 2. GitHub Actions runs on a push to the configured branch.
-3. Workflow requests a GitHub OIDC token with audience `termux-push-bridge`.
+3. Workflow requests an OIDC token.
 4. Workflow sends the event to the customer's HTTPS tunnl.gg endpoint.
-5. Termux daemon verifies JWT issuer, audience, signature, repository, branch/ref, event, time claims and replay controls.
-6. Daemon fetches the command from the exact pushed commit SHA and validates ID, sequence, command and timeout.
+5. Termux daemon validates the OIDC token and replay controls.
+6. Daemon fetches command data from the exact pushed commit SHA and validates ID, sequence, command and timeout.
 7. Daemon executes the command in Termux and publishes the result.
-8. Controller verifies matching ID, sequence, status and exit code before acknowledging or reporting success.
+8. Controller verifies matching ID, sequence, status and exit code.
 
-HTTP 202 means accepted, not completed. No polling daemon is planned; GitHub Actions event dispatch triggers the device.
-
-## 6. Tunnel onboarding
-
-The customer tunnel is a separate registration:
-- generate an Ed25519 key pair on-device;
-- pin and verify the tunnl.gg SSH host key before sending the public key;
-- run the documented registration command;
-- guide the customer through any browser/email verification;
-- establish reverse forwarding to the local listener;
-- validate the returned HTTPS URL and persist it locally;
-- update the customer's workflow URL using the GitHub API and the current blob SHA.
-
-The installer must not hardcode the developer's current tunnel URL. It must not silently trust a host key returned by an unverified network connection. The current legacy implementation contains a pinned host key/fingerprint; re-check the provider's current published fingerprint before reusing it.
-
-## 7. Android and Termux constraints
-
-- The target is Android + Termux; no root access is assumed.
-- The Termux:API and Termux:Boot Android apps cannot be silently installed by a Termux shell script. Detect them and show official installation guidance if a selected feature needs them.
-- Termux package installation is separate from installing Android companion APKs.
-- Android battery/background restrictions may interrupt the daemon; the installer must explain the limits and offer supported recovery/status commands.
-- Do not claim guaranteed 24/7 execution.
-
-## 8. Installer implementation stages
-
-1. **Preflight:** detect Termux, Android, ABI, storage, network and required commands.
-2. **Dependencies:** present and install missing Termux packages (Python, Git, OpenSSH, curl and only verified runtime dependencies).
-3. **Authorization:** GitHub App Device Flow with expiry, rate-limit and refresh handling.
-4. **Repository provisioning:** create private repository, branch, files and workflow permissions.
-5. **Tunnel provisioning:** generate key, verify host key, register, capture URL.
-6. **Configuration:** write local config atomically with restrictive permissions.
-7. **Service lifecycle:** install CLI, start/stop/status/logs, no accidental restart.
-8. **Verification:** health check plus a harmless unique end-to-end command and matching result verification.
-9. **Recovery/update:** idempotent rerun, backup, rollback and explicit handling of partial setup.
+HTTP 202 means accepted, not completed. No polling daemon is planned.
 
 ## 9. Current blockers
 
-- The product's GitHub App has not yet been registered/configured in this repository's implementation context; Client ID is not yet available.
-- Customer repository creation and exact app permissions have not yet been tested with a separate GitHub account.
-- The existing daemon hardcodes the developer repository and branch and reads a token from a legacy config; it needs a customer-safe refactor.
-- Tunnel registration and URL update need a clean idempotent implementation.
-- Existing code has known security/reliability gaps documented in the source architecture audit; these must be fixed or explicitly accepted before release.
+- The CLI prototype still contains the old GitHub App Device Flow and private-repository path; it must be replaced.
+- The bootstrap script and clean Termux dependency installation are not yet implemented/tested.
+- The daemon still hardcodes the developer repository and branch and reads a legacy config token.
+- Tunnel registration, host-key verification and workflow URL update are not yet implemented.
+- End-to-end testing on a separate GitHub account and Android device is required.
