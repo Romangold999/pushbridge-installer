@@ -39,13 +39,13 @@ The GitHub App token is not a GitHub Actions OIDC token. The former authorizes p
 ### Permission baseline to validate
 
 Request only the minimum permissions that the tested API sequence needs:
-- account-level **Repository creation: write** to create a new repository;
+- **Repository creation: write** for the authenticated-user repository creation endpoint (verify the exact permission label in the current GitHub App settings);
 - repository **Contents: write** to create/update bridge files;
 - repository **Workflows: write** if the installer must create or update workflow files through the Contents API;
 - repository **Actions: read** only if required for end-to-end run inspection;
 - repository **Metadata: read** (GitHub's baseline repository metadata permission).
 
-The exact permission names and endpoint requirements must be verified against current GitHub documentation and a disposable test account before implementation is finalized. Do not request broad Administration access merely to create repositories. A user access token is limited by both the app's granted permissions and the user's own permissions.
+The current GitHub permissions reference lists `POST /user/repos` under **Repository creation: write**. The repository-creation endpoint documentation also lists an Administration-write alternative; prefer the narrower Repository creation permission when GitHub accepts it. The Contents endpoint requires Contents write, and workflow-file writes may additionally require Workflows write. Confirm the final combination by inspecting GitHub's `X-Accepted-GitHub-Permissions` response header and testing on a disposable account. Do not request broad Administration access merely to create repositories. A user access token is limited by both the app's granted permissions and the user's own permissions.
 
 ## 4. Per-customer repository model
 
