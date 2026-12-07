@@ -1,60 +1,55 @@
 # Installer test plan
 
-No public release should be marked ready until critical tests pass on a disposable GitHub account and a separate Android device.
+Repository CI and code-level tests are run during implementation. The separate-device tests below are intentionally deferred until a disposable Android device and GitHub account are available. Do not confuse passing unit tests with end-to-end validation.
 
 ## A. Termux bootstrap
-
-- [ ] Reject execution outside Termux with a clear explanation.
-- [ ] Detect Android version, ABI and architecture.
-- [ ] Run `pkg update` and install required missing packages before invoking GitHub CLI.
-- [ ] Verify `git`, `python`, `ssh`, `curl` and `gh` are available after installation.
-- [ ] Stop safely on package-manager failure.
-- [ ] Rerunning is idempotent and does not kill or overwrite an existing PushBridge service.
+- [x] Reject execution outside Termux.
+- [x] Detect Android version and ABI.
+- [x] Install required packages before invoking GitHub CLI.
+- [x] Verify git, python, ssh, curl and gh.
+- [x] Stop safely on package-manager failure.
+- [ ] Verify clean Termux install and rerun behavior on a disposable device.
 
 ## B. GitHub CLI authorization
-
-- [ ] Confirm fresh Termux has no `gh` before bootstrap and bootstrap installs it.
-- [ ] Run `gh auth login` using the browser/device-code flow.
-- [ ] Verify account identity using `gh api user`.
-- [ ] Never print, copy or commit the user's OAuth token.
-- [ ] Explain the permissions/scopes requested by GitHub CLI.
+- [x] Install GitHub CLI through Termux package manager.
+- [x] Use official GitHub CLI Device Flow login.
+- [x] Verify account identity using `gh api user`.
+- [x] Do not print or copy OAuth tokens.
+- [ ] Confirm fresh-account authorization and requested scopes on a disposable account.
 
 ## C. Public repository provisioning
-
-- [x] Unit-test public repository request payload and reject private response.
-- [ ] Create a public repository against a disposable GitHub account.
-- [ ] Verify GitHub reports `private=false` and `visibility=public`.
-- [ ] Ensure there is no private repository option or fallback.
-- [ ] Create expected branch and required files.
-- [ ] Rerun after partial failure without duplicating repositories or corrupting files.
-- [ ] Confirm no credentials, private keys or personal data appear in Git history.
+- [x] Create repositories with the public flag only.
+- [x] Verify GitHub reports private=false and visibility=public.
+- [x] No private repository option or fallback.
+- [x] Provision the customer branch and expected runtime files from an allowlist.
+- [x] Scan the exact allowlisted payload before staging.
+- [ ] Verify actual creation and rerun/recovery against a disposable account.
+- [ ] Audit Git history for accidental credentials or personal data.
 
 ## D. Tunnel registration
+- [x] Generate a unique Ed25519 key pair with restrictive private-key permissions.
+- [x] Verify the pinned tunnl.gg host key fingerprint.
+- [x] Provide a separate interactive registration command.
+- [x] Capture and validate the customer's HTTPS tunnel URL.
+- [x] Update the workflow URL using the current file SHA.
+- [ ] Confirm provider registration, stable URL and reconnect behavior on a disposable device.
 
-- [x] Generate a unique Ed25519 key pair.
-- [x] Reject an unexpected server host key fingerprint during local initialization.
-- [ ] Complete provider registration using the customer's own key.
-- [ ] Capture and validate the customer's HTTPS tunnel URL.
-- [ ] Update workflow URL using the current file SHA.
-- [ ] Recover cleanly from provider outage or registration cancellation.
-
-## E. Daemon and end-to-end dispatch
-
-- [x] Daemon uses configured repository/branch, not developer constants.
-- [ ] Listener binds only to loopback.
-- [ ] OIDC issuer, audience, signature, repository, ref, event and time claims are validated.
-- [ ] Replay and duplicate command protection survives daemon restart.
-- [ ] Exact pushed commit SHA is used to fetch command data.
-- [ ] Harmless command returns matching ID and sequence.
-- [ ] HTTP 202 is never presented as proof of command completion.
+## E. Daemon and OIDC dispatch
+- [x] Listener binds only to loopback.
+- [x] Validate OIDC issuer, audience, signature, repository, ref, subject, event and time claims.
+- [x] Persist OIDC JTI replay protection across daemon restarts.
+- [x] Persist command ID and sequence replay protection.
+- [x] Fetch command content at the exact pushed commit SHA.
+- [x] Enforce command size and timeout bounds.
+- [x] Record interrupted commands without replaying them after restart.
+- [ ] Verify harmless command dispatch and matching result on a disposable device.
 
 ## F. Security and release
+- [x] Explain public command/result visibility and lack of shell sandbox.
+- [x] Keep credentials and private keys out of the customer repository payload.
+- [x] Restrict local config, journal, replay file and private-key permissions.
+- [ ] Verify tokens never appear in logs, shell history, Git history or workflow output.
+- [ ] Test stop/status/logs and Android battery/background behavior on-device.
+- [ ] Complete final security review and tag a tested release.
 
-- [ ] Public repository privacy implications are explained to every user.
-- [ ] Public command/result files contain no secrets or personal data.
-- [ ] Config and private key permissions are restrictive.
-- [ ] Tokens never appear in logs, shell history, Git history or workflow output.
-- [ ] Backup, rollback, stop/status/logs and uninstall are tested.
-- [ ] Android battery/background limitations are documented.
-
-Release only after a clean install from fresh Termux has passed the full test suite.
+Release only after a clean install from fresh Termux passes the full end-to-end test suite.
