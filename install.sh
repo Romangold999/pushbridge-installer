@@ -7,7 +7,8 @@ fail() { say "ОШИБКА: $*"; exit 1; }
 # This bootstrap is specifically for Termux on Android.
 [[ -n "${PREFIX:-}" && "$PREFIX" == /data/data/com.termux/files/usr ]] ||
   fail "Запусти этот установщик внутри приложения Termux."
-command -v pkg >/dev/null 2>&1 || fail "Не найден pkg — это не полноценная среда Termux."
+command -v apt >/dev/null 2>&1 || fail "Не найден apt — установи официальную версию Termux."
+command -v git >/dev/null 2>&1 || true
 
 say "Проверяю Android и архитектуру..."
 if command -v getprop >/dev/null 2>&1; then
@@ -15,16 +16,35 @@ if command -v getprop >/dev/null 2>&1; then
   printf 'ABI: %s\n' "$(getprop ro.product.cpu.abi 2>/dev/null || uname -m)"
 fi
 
-say "Обновляю список пакетов Termux..."
-pkg update -y || fail "pkg update завершился ошибкой. Исправь репозитории Termux и повтори запуск."
+# IMPORTANT: Do not call pkg before repairing the base package set.
+# Termux's pkg wrapper uses curl for mirror checks. If curl/libcurl/OpenSSL
+# are out of sync, pkg itself cannot start. apt does not depend on curl.
+say "Обновляю весь базовый набор Termux через apt (без pkg/curl)..."
+if ! apt update; then
+  fail "apt update не удался. Проверь интернет и источники пакетов Termux. Если проблема с зеркалом, запусти termux-change-repo, выбери официальный Termux mirror и повтори установку."
+fi
+if ! apt full-upgrade -y; then
+  fail "apt full-upgrade не завершился. Не запускай pkg upgrade; пришли полный текст ошибки."
+fi
 
-say "Устанавливаю системные зависимости (включая GitHub CLI)..."
-pkg install -y git python openssh curl gh ||
-  fail "Не удалось установить зависимости. Ничего из работающего PushBridge не останавливалось."
+say "Проверяю восстановление HTTPS-библиотек..."
+if ! curl --version >/dev/null 2>&1; then
+  say "curl всё ещё не запускается после полного обновления; пробую переустановить сетевые пакеты..."
+  apt install --reinstall -y curl libcurl openssl || fail "Не удалось восстановить curl/libcurl/OpenSSL через apt."
+fi
+curl --version >/dev/null 2>&1 || fail "curl по-прежнему не запускается. Остановился до изменения PushBridge."
+
+say "Устанавливаю системные зависимости через apt..."
+apt install -y git python openssh curl gh ||
+  fail "Не удалось установить зависимости через apt. Рабочие данные PushBridge не изменялись."
 
 for bin in git python ssh curl gh; do
   command -v "$bin" >/dev/null 2>&1 || fail "После установки не найдено: $bin"
 done
+
+say "Проверяю HTTPS GitHub до загрузки..."
+git ls-remote https://github.com/Romangold999/pushbridge-installer.git HEAD >/dev/null ||
+  fail "Git HTTPS пока не работает. Проверь пакеты Termux и повтори запуск."
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-$PREFIX/tmp}/pushbridge-installer.XXXXXX")"
 cleanup() { rm -rf "$WORK_DIR"; }
