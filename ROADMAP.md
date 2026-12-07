@@ -13,11 +13,11 @@
 - [x] Implement GitHub CLI Device Flow login and account verification.
 - [x] Implement public-only repository creation and verify visibility after creation.
 - [ ] Test the bootstrap on a clean Termux install and disposable GitHub account.
-- [ ] Implement idempotent branch/file provisioning and workflow permissions.
+- [x] Implement first-pass branch/file provisioning from an explicit allowlist to the customer's public repository.
 - [ ] Test against a disposable GitHub account.
 
 ## Phase 2 — portable PushBridge runtime
-- [ ] Refactor repository, branch and endpoint settings into validated per-install config.
+- [x] Refactor repository/branch identity into per-install local config; daemon uses customer `gh` login instead of a stored PAT.
 - [ ] Remove dependency on the old Termux bridge config and PAT.
 - [ ] Strengthen command schema validation and replay protection.
 - [ ] Pin workflow actions to immutable commit SHAs.
