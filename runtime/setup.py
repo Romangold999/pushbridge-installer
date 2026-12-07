@@ -98,7 +98,7 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
         "ssh_key": str(KEY),
         "known_hosts": str(KNOWN),
         "tunnel_url": None,
-        "tunnel_mode": "pending_registration",
+        "tunnel_mode": "anonymous",
     }
     temporary = Path(str(CONFIG) + ".tmp")
     temporary.write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -153,121 +153,7 @@ KEY="$HOME/.ssh/pushbridge_ed25519"
 KNOWN="$ROOT/known_hosts"
 mkdir -p "$ROOT"
 case "${1:-status}" in
-  register)
-    if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
-      kill -TERM "$(cat "$PID")" 2>/dev/null || true
-      sleep 2
-      rm -f "$PID"
-    fi
-    echo "Запускаю регистрацию ключа. Ссылку tunnl.gg попробую открыть автоматически..."
-    python - "$KEY" "$KNOWN" <<'PY'
-import fcntl, os, pty, re, select, struct, subprocess, sys, termios
-key, known = sys.argv[1:3]
-cmd = ["ssh", "-t", "-i", key, "-o", "IdentitiesOnly=yes",
-       "-o", "UserKnownHostsFile=" + known, "-o",
-       "StrictHostKeyChecking=yes", "link@proxy.tunnl.gg"]
-master, slave = pty.openpty()
-fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 160, 0, 0))
-proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
-os.close(slave)
-buffer = ""
-opened = False
-while True:
-    ready, _, _ = select.select([master, sys.stdin.fileno()], [], [], 0.2)
-    if master in ready:
-        try:
-            chunk = os.read(master, 4096)
-        except OSError:
-            chunk = b""
-        if not chunk:
-            break
-        sys.stdout.buffer.write(chunk)
-        sys.stdout.buffer.flush()
-        buffer = (buffer + chunk.decode("utf-8", "ignore"))[-12000:]
-        match = re.search(r"https://[^ \t\r\n<>]+", buffer)
-        if match and not opened:
-            url = match.group(0).rstrip(".,;:!?)]}")
-            print("\\n[PushBridge] Открываю ссылку регистрации в браузере:", url, flush=True)
-            try:
-                subprocess.Popen(["/system/bin/am", "start", "-a",
-                                  "android.intent.action.VIEW", "-d", url],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                opened = True
-            except Exception as exc:
-                print("[PushBridge] Автооткрытие не удалось:", exc, flush=True)
-    if sys.stdin.fileno() in ready:
-        data = os.read(sys.stdin.fileno(), 1024)
-        if data:
-            os.write(master, data)
-    if proc.poll() is not None and not ready:
-        break
-try:
-    while True:
-        chunk = os.read(master, 4096)
-        if not chunk: break
-        sys.stdout.buffer.write(chunk)
-        sys.stdout.buffer.flush()
-except OSError:
-    pass
-os.close(master)
-raise SystemExit(proc.wait())
-PY
-    echo
-    echo "1) Заверши вход/подтверждение в открывшемся браузере."
-    read -r -p "2) Вернись сюда и нажми Enter для проверки регистрации..." _
-    echo "Проверяю, что tunnl.gg действительно принял этот SSH-ключ..."
-    python - "$KEY" "$KNOWN" <<'PY'
-import json, os, select, subprocess, sys, time
-key, known = sys.argv[1:3]
-cmd = ["ssh", "-n", "-T", "-i", key, "-o", "IdentitiesOnly=yes",
-       "-o", "UserKnownHostsFile=" + known, "-o",
-       "StrictHostKeyChecking=yes", "-o", "ExitOnForwardFailure=yes",
-       "-R", "80:127.0.0.1:18766", "stable@proxy.tunnl.gg", "output=json"]
-p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-deadline = time.time() + 20
-verified = False
-try:
-    while time.time() < deadline:
-        ready, _, _ = select.select([p.stdout], [], [], 0.5)
-        if not ready:
-            if p.poll() is not None: break
-            continue
-        line = p.stdout.readline()
-        if not line: break
-        print(line, end="", flush=True)
-        try: event = json.loads(line)
-        except Exception: continue
-        if event.get("event") == "tunnel" and str(event.get("url", "")).startswith("https://") and str(event.get("url", "")).endswith(".tunnl.gg"):
-            verified = True
-            break
-finally:
-    p.terminate()
-    try: p.wait(timeout=3)
-    except subprocess.TimeoutExpired: p.kill(); p.wait()
-if not verified:
-    print("Проверка не пройдена: tunnl.gg пока не подтвердил stable-ключ.", file=sys.stderr)
-    raise SystemExit(1)
-PY
-    python - "$ROOT/config.json" <<'PY'
-import json,os,sys
-p=sys.argv[1]
-d=json.load(open(p,encoding="utf-8"))
-d["tunnel_mode"]="stable"
-t=p+".tmp"
-with open(t,"w",encoding="utf-8") as f: json.dump(d,f,indent=2)
-os.chmod(t,0o600)
-os.replace(t,p)
-PY
-    echo "Ключ зарегистрирован и проверен. Продолжаю запуск PushBridge."
-    ;;
   start)
-    MODE="$(python - "$ROOT/config.json" <<'PY'
-import json,sys
-try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_mode","pending_registration"))
-except Exception: print("pending_registration")
-PY
-)"
-    [[ "$MODE" == "stable" ]] || { echo "Сначала выполни одноразовую регистрацию: pushbridge register"; exit 1; }
     if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
       echo "PushBridge уже запущен (PID $(cat "$PID"))."; exit 0
     fi
@@ -306,7 +192,7 @@ except Exception:
 PY
     ;;
   logs|log) tail -n 100 "$LOG" 2>/dev/null || echo "Лог пока пуст." ;;
-  *) echo "Использование: pushbridge {register|start|stop|status|logs}"; exit 2 ;;
+  *) echo "Использование: pushbridge {start|stop|status|logs}"; exit 2 ;;
 esac
 """, encoding="utf-8")
     os.chmod(launcher, 0o700)
@@ -326,7 +212,7 @@ def main() -> int:
     print("Repository:", config["repo"])
     print("Device ID:", config["device_id"])
     print("Private SSH key remains on this device:", config["ssh_key"])
-    print("Tunnel mode: stable URL tied to this device SSH key; one-time free tunnl.gg key registration is required.")
+    print("Tunnel mode: anonymous random URL; no tunnl.gg account, browser or VPN registration required.")
     return 0
 
 

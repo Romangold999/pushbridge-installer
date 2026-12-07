@@ -71,6 +71,8 @@ def load():
  if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",REPO):raise RuntimeError("Customer repository is missing or invalid.")
  if not re.fullmatch(r"[A-Za-z0-9._/-]{1,200}",BRANCH):raise RuntimeError("Customer branch is invalid.")
  if not cfg.get("ssh_key"):raise RuntimeError("Run setup first.")
+ cfg["tunnel_mode"]="anonymous"
+ writej(CONFIG,cfg)
  if not shutil.which("gh"):raise RuntimeError("GitHub CLI (gh) is missing.")
  p=subprocess.run(["gh","auth","status","--hostname","github.com"],capture_output=True,text=True)
  if p.returncode:raise RuntimeError("Customer GitHub CLI login is not active; run gh auth login.")
@@ -238,13 +240,16 @@ def set_workflow_url(url):
    raise ValueError("Tunnel URL is not a valid HTTPS tunnl.gg address.")
   putfile("push-bridge/tunnel-url.txt",url.rstrip("/")+"\n","Configure customer tunnel URL")
   log("Customer tunnel URL written to push-bridge/tunnel-url.txt.")
- except Exception as e:log("Tunnel URL update failed: "+str(e)[:700])
+  return True
+ except Exception as e:
+  log("Tunnel URL update failed: "+str(e)[:700])
+  return False
 def tunnel_loop():
  global tunnel_proc
  key=cfg["ssh_key"];kh=cfg["known_hosts"]
- args=["ssh","-n","-T","-i",key,"-o","IdentitiesOnly=yes","-o","UserKnownHostsFile="+kh,"-o","StrictHostKeyChecking=yes","-o","ServerAliveInterval=30","-o","ServerAliveCountMax=3","-o","ExitOnForwardFailure=yes","-R",f"80:127.0.0.1:{PORT}","stable@proxy.tunnl.gg","output=json"]
+ args=["ssh","-n","-T","-i",key,"-o","IdentitiesOnly=yes","-o","UserKnownHostsFile="+kh,"-o","StrictHostKeyChecking=yes","-o","ServerAliveInterval=30","-o","ServerAliveCountMax=3","-o","ExitOnForwardFailure=yes","-R",f"80:127.0.0.1:{PORT}","proxy.tunnl.gg","output=json"]
  while not stop.is_set():
-  log("Starting stable-key tunnl.gg SSH tunnel")
+  log("Starting anonymous random-URL tunnl.gg SSH tunnel")
   try:
    p=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
    tunnel_proc=p
@@ -258,8 +263,11 @@ def tunnel_loop():
       url=x.get("url","")
       if not url.startswith("https://") or not url.endswith(".tunnl.gg"):log("Unexpected tunnel URL");continue
       changed=cfg.get("tunnel_url")!=url;cfg["tunnel_url"]=url;writej(CONFIG,cfg);log("Tunnel URL "+url)
-      if changed:set_workflow_url(url)
-      else:log("Tunnel URL unchanged; stable identity confirmed")
+      if changed or not cfg.get("tunnel_url_published",False):
+       if set_workflow_url(url):cfg["tunnel_url_published"]=True
+       else:cfg["tunnel_url_published"]=False
+       writej(CONFIG,cfg)
+      else:log("Tunnel URL unchanged; previously published to customer repository")
      elif x.get("event")=="request":log("Request "+str(x.get("method"))+" "+str(x.get("path"))+" => "+str(x.get("status")))
      elif x.get("event")=="notice":log("tunnl notice "+json.dumps(x)[:500])
      else:log("tunnl "+line[:500])

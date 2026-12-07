@@ -3,7 +3,7 @@
 One-command provisioning for a personal PushBridge on Android Termux.
 
 **Repository:** [Romangold999/pushbridge-installer](https://github.com/Romangold999/pushbridge-installer)  
-**Status:** installer logic updated for fresh installs and in-place repairs; clean-device and upgrade end-to-end validation are still pending.
+**Status:** installer supports anonymous no-browser tunnl.gg setup; clean-device and upgrade end-to-end validation are still pending.
 
 ## Non-negotiable design decisions
 
@@ -13,7 +13,7 @@ One-command provisioning for a personal PushBridge on Android Termux.
 - Package installation uses `apt` directly, so a first-run install does not depend on a previously selected `pkg` mirror.
 - The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
 - GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
-- Every customer receives their own GitHub login, SSH key pair, device identity and local runtime state. tunnl.gg uses its free stable-URL mode, bound to each device SSH key. Each device performs a one-time email-link registration of its own public SSH key; the private key never leaves the phone. No maintainer/customer credentials or keys are copied or reused.
+- Every customer receives their own GitHub login, SSH key pair, device identity and local runtime state. tunnl.gg uses its free anonymous random-URL mode. No account, browser confirmation or VPN is required; the URL can change after reconnects and is automatically republished to the customer repository. No maintainer/customer credentials or keys are copied or reused.
 - Customer repositories are populated from a reviewed source-file allowlist, never by copying a developer working tree wholesale; secret scanning runs before upload.
 
 ## One-command entry point
@@ -24,7 +24,7 @@ Run inside Android Termux:
 bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-installer/main/install.sh)
 ```
 
-The installer updates package indexes (it does not run a full system upgrade on every rerun), installs dependencies, verifies GitHub HTTPS, and checks whether this Termux already has a PushBridge identity. Existing installations are repaired in place without creating another GitHub repository or replacing SSH keys. A fresh device is authorized through GitHub CLI Device Flow, receives one **public** customer repository, gets its own device identity, and starts a one-time tunnl.gg SSH-key registration flow. The customer opens the one-time sign-in link in a browser; after approval, the daemon connects using `stable@proxy.tunnl.gg`. The stable URL is published to the customer repository and remains the same across reconnects.
+The installer updates package indexes (it does not run a full system upgrade on every rerun), installs dependencies, verifies GitHub HTTPS, and checks whether this Termux already has a PushBridge identity. Existing installations are repaired in place without creating another GitHub repository or replacing SSH keys. A fresh device is authorized through GitHub CLI Device Flow, receives one **public** customer repository, gets its own device identity, and starts the anonymous tunnl.gg reverse tunnel directly. No tunnl.gg registration, browser or VPN is required. The random URL is published to the customer repository whenever it changes.
 
 The installer does not run `pkg update` or `pkg upgrade` before repairing the package set. This is intentional: Termux's `pkg` wrapper uses curl for mirror checks and can fail precisely when curl/libcurl/OpenSSL are out of sync.
 
@@ -49,9 +49,9 @@ If `apt update` reports an unavailable repository, run `termux-change-repo` and 
 7. Upload only reviewed runtime files and the OIDC workflow.
 8. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
 9. Create a per-device Ed25519 SSH key and local configuration.
-10. Run the one-time free tunnl.gg key registration (`link@proxy.tunnl.gg`) and confirm the email sign-in link in the browser.
-11. Start the daemon using `stable@proxy.tunnl.gg`; publish the key-bound stable URL to `push-bridge/tunnel-url.txt`.
-12. On reconnect, reuse the same registered key and URL. No new GitHub repository or SSH identity is created.
+10. Start the daemon using anonymous `proxy.tunnl.gg` mode; no account or browser registration is needed.
+11. Publish the current random HTTPS URL to `push-bridge/tunnel-url.txt` on first connection and whenever it changes.
+12. On reconnect, tunnl.gg may issue a different URL; the daemon republishes it automatically. No new GitHub repository or SSH identity is created.
 
 ## Automatic checks, repair and removal
 
@@ -81,12 +81,11 @@ Commands:
 
 ## Lifecycle commands
 
-- `pushbridge register` — one-time free SSH-key registration through tunnl.gg email sign-in; required before first stable tunnel start.
-- `pushbridge start` — start the local listener and reconnecting stable reverse tunnel (also started automatically by the installer).
+- `pushbridge start` — start the local listener and reconnecting anonymous reverse tunnel (also started automatically by the installer).
 - `pushbridge status` — show process state, repository and tunnel URL.
 - `pushbridge logs` — show recent daemon logs.
 
-The stable tunnl.gg URL is derived from the registered device SSH key and therefore does not change when the SSH session reconnects. Free tunnels still close after two hours idle or 24 hours maximum; PushBridge reconnects automatically and receives the same URL again. Browser visitors may see tunnl.gg’s anti-phishing warning page; webhook clients such as GitHub Actions do not.
+The anonymous tunnl.gg URL may change whenever the SSH session reconnects. PushBridge detects a changed URL and republishes it to GitHub so subsequent Actions dispatches use the current address. Free tunnel session and idle limits are controlled by tunnl.gg and may interrupt connectivity; PushBridge reconnects automatically. Browser visitors may see tunnl.gg’s anti-phishing warning page; webhook clients such as GitHub Actions do not.
 - `pushbridge stop` — stop the daemon and release the optional Termux wake lock.
 
 ## Architecture and security
