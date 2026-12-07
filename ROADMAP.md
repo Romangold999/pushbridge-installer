@@ -9,9 +9,10 @@
 ## Phase 1 — Termux bootstrap and GitHub provisioning
 - [x] Decide that every customer repository is public-only (no private option).
 - [x] Decide to use official GitHub CLI instead of a product-owned GitHub App.
-- [ ] Implement a bootstrap that verifies Termux and installs required packages before invoking `gh`.
-- [ ] Implement GitHub CLI Device Flow login and account verification.
-- [ ] Create public customer repositories only; verify visibility after creation.
+- [x] Add an initial bootstrap that verifies Termux and installs required packages before invoking `gh`.
+- [x] Implement GitHub CLI Device Flow login and account verification.
+- [x] Implement public-only repository creation and verify visibility after creation.
+- [ ] Test the bootstrap on a clean Termux install and disposable GitHub account.
 - [ ] Implement idempotent branch/file provisioning and workflow permissions.
 - [ ] Test against a disposable GitHub account.
 
