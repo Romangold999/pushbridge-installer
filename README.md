@@ -12,7 +12,8 @@ One-command provisioning for a personal PushBridge on Android Termux.
 - Termux dependencies are installed before any GitHub command is invoked.
 - The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
 - GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
-- The installer must never reuse the maintainer's GitHub session, repository, SSH key, tunnel URL or configuration.
+- Every customer receives their own GitHub login, SSH key pair, tunnel registration, device identity and local runtime state. No maintainer/customer credentials or keys are copied or reused.
+- Customer repositories are populated from a reviewed source-file allowlist, never by copying a developer working tree wholesale; secret scanning runs before upload.
 
 ## Planned one-command entry point
 
