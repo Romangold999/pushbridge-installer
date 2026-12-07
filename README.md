@@ -52,7 +52,6 @@ The first provisioning slice now installs Termux packages (including `gh`), sign
 
 - [x] Separate public installer repository created.
 - [x] Existing event-driven PushBridge architecture audited.
-- [x] Initial GitHub App prototype and tests created (retained temporarily as historical code; not used by the new flow).
 - [x] Architecture decision changed to GitHub CLI; no dedicated GitHub App.
 - [x] Customer repository visibility fixed as public-only in the design.
 - [x] Termux dependency bootstrap designed to install `gh` before using it.
