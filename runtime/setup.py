@@ -184,9 +184,9 @@ while True:
         sys.stdout.buffer.write(chunk)
         sys.stdout.buffer.flush()
         buffer = (buffer + chunk.decode("utf-8", "ignore"))[-12000:]
-        match = re.search(r"https://[^\\s\\x1b<>\\"']+", buffer)
+        match = re.search(r"https://[^ \t\r\n<>]+", buffer)
         if match and not opened:
-            url = match.group(0).rstrip(".,;:!?)\\]}")
+            url = match.group(0).rstrip(".,;:!?)]}")
             print("\\n[PushBridge] Открываю ссылку регистрации в браузере:", url, flush=True)
             try:
                 subprocess.Popen(["/system/bin/am", "start", "-a",
