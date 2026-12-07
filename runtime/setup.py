@@ -121,7 +121,10 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     os.chmod(maintenance_target, 0o700)
 
     maintenance_launcher = Path(prefix) / "bin" / "pushbridge-maintenance"
-    maintenance_launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash\nset -Eeuo pipefail\nexec python \"$HOME/.local/share/pushbridge/maintenance.py\" \"$@\"\n""", encoding="utf-8")
+    maintenance_launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+exec python "$HOME/.local/share/pushbridge/maintenance.py" "$@"
+""", encoding="utf-8")
     os.chmod(maintenance_launcher, 0o700)
 
     agent_launcher = Path(prefix) / "bin" / "pushbridge-agent"
