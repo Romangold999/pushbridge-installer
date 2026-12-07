@@ -29,12 +29,11 @@ Repository CI and code-level tests are run during implementation. The separate-d
 ## D. Automatic anonymous tunnel
 - [x] Generate a unique Ed25519 key pair with restrictive private-key permissions.
 - [x] Verify the pinned tunnl.gg host key fingerprint.
-- [x] Use tunnl.gg anonymous random-URL mode; no account or interactive registration.
+- [x] Use `proxy.tunnl.gg` anonymous random-URL mode; no account, browser or interactive registration.
 - [x] Capture and validate the customer's HTTPS tunnel URL from JSON-line SSH output.
-- [x] Update the workflow URL using the current file SHA on initial connection and every reconnect.
+- [x] Publish the URL to the customer repository and retry publication after transient GitHub API failures.
 - [x] Start the daemon automatically from the one-command installer and wait for URL publication.
 - [ ] Confirm anonymous connection, URL rotation and reconnect behavior on a disposable device.
-
 ## E. Daemon and OIDC dispatch
 - [x] Listener binds only to loopback.
 - [x] Validate OIDC issuer, audience, signature, repository, ref, subject, event and time claims.
