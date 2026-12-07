@@ -3,7 +3,7 @@
 One-command provisioning for a personal PushBridge on Android Termux.
 
 **Repository:** [Romangold999/pushbridge-installer](https://github.com/Romangold999/pushbridge-installer)  
-**Status:** early development — not ready for public installation yet.
+**Status:** implementation complete; clean-device end-to-end validation and public release are pending.
 
 ## Non-negotiable design decisions
 
@@ -15,28 +15,39 @@ One-command provisioning for a personal PushBridge on Android Termux.
 - Every customer receives their own GitHub login, SSH key pair, tunnel registration, device identity and local runtime state. No maintainer/customer credentials or keys are copied or reused.
 - Customer repositories are populated from a reviewed source-file allowlist, never by copying a developer working tree wholesale; secret scanning runs before upload.
 
-## Planned one-command entry point
+## One-command entry point
 
-Once the full installer is implemented and independently tested:
+Run inside Android Termux:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-installer/main/install.sh)
 ```
 
-**Do not run this command yet.** The current bootstrap is an in-development provisioning stage, not a complete PushBridge installation.
+The installer prepares Termux, installs `gh`, signs the customer into GitHub using Device Flow, creates a **public** customer repository, provisions the runtime, creates a fresh device identity and installs the `pushbridge` lifecycle command.
+
+The customer must still complete tunnl.gg's interactive SSH-key registration. This provider confirmation cannot safely be automated away.
 
 ## Customer flow
 
 1. Verify Android/Termux and architecture.
-2. Install missing Termux packages (including GitHub CLI) using `pkg`.
-3. Start GitHub CLI Device Flow login.
+2. Install Termux packages (including GitHub CLI) using `pkg`.
+3. Start GitHub CLI Device Flow login, if needed.
 4. Verify the signed-in GitHub account.
-5. Create a **public** customer repository.
-6. Upload the reviewed event-driven bridge source and workflow.
-7. Register a separate per-device SSH key with tunnl.gg.
-8. Configure OIDC dispatch and verify an end-to-end command.
+5. Create and verify a **public** customer repository.
+6. Upload only reviewed runtime files and the OIDC workflow.
+7. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
+8. Run `pushbridge register` and finish tunnl.gg's browser/email confirmation.
+9. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.
 
-## Architecture
+## Lifecycle commands
+
+- `pushbridge register` — register the device's SSH public key with tunnl.gg.
+- `pushbridge start` — start the local listener and reconnecting reverse tunnel.
+- `pushbridge status` — show process state, repository and tunnel URL.
+- `pushbridge logs` — show recent daemon logs.
+- `pushbridge stop` — stop the daemon and release the optional Termux wake lock.
+
+## Architecture and security
 
 See:
 - [Installer design](docs/INSTALLER_DESIGN.md)
@@ -45,24 +56,6 @@ See:
 - [Test plan](docs/TEST_PLAN.md)
 - [Development roadmap](ROADMAP.md)
 
-The target runtime preserves the event-driven model: GitHub Actions + GitHub OIDC + tunnl.gg reverse SSH tunnel + local Termux daemon. No polling loop is planned.
+The runtime preserves the event-driven model: GitHub Actions + GitHub OIDC + tunnl.gg reverse SSH tunnel + local Termux daemon. No polling loop is used.
 
-## Current development state
-
-The first provisioning slice now installs Termux packages (including `gh`), signs in through GitHub CLI, and creates/verifies a public repository. It now uploads a portable daemon and OIDC workflow template, creates a fresh local device identity and SSH key, and keeps the private key on the customer's device. Tunnel registration and end-to-end verification remain untested.
-
-- [x] Separate public installer repository created.
-- [x] Existing event-driven PushBridge architecture audited.
-- [x] Architecture decision changed to GitHub CLI; no dedicated GitHub App.
-- [x] Customer repository visibility fixed as public-only in the design.
-- [x] Termux dependency bootstrap designed to install `gh` before using it.
-- [x] Replace customer authorization/provisioning with the GitHub CLI implementation.
-- [x] Add the initial Termux bootstrap script and CLI provisioning tests.
-- [x] Add a portable customer daemon that reads repository/branch from local config and uses the customer's own `gh` login (CI syntax/static tests added).
-- [x] Add public-only customer runtime provisioning from an explicit secret-scanned allowlist (CI coverage added).
-- [ ] Complete tunnel registration/start lifecycle and verify OIDC end-to-end on a disposable device.
-- [ ] Validate on a disposable GitHub account and separate Android device.
-
-## Important
-
-This project is not yet a supported installer release. Do not market it as ready or ask customers to run it until the complete clean-install test passes.
+**Important security limitations:** customer repositories, commands and command output are public. Shell commands execute with the Termux app user's privileges; there is no shell sandbox. Never send secrets or private data through commands/results. This implementation has passed repository CI and static/unit checks, but the separate-device end-to-end test and public release gate remain outstanding.
