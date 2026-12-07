@@ -42,9 +42,10 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     daemon_source = Path(__file__).with_name("bridge.py")
     agent_source = Path(__file__).with_name("agent_loop.py")
     rollback_source = Path(__file__).with_name("rollback-agent-loop.sh")
+    maintenance_source = Path(__file__).with_name("maintenance.py")
     if not daemon_source.is_file():
         raise RuntimeError("Portable daemon file is missing beside setup.py.")
-    if not agent_source.is_file() or not rollback_source.is_file():
+    if not agent_source.is_file() or not rollback_source.is_file() or not maintenance_source.is_file():
         raise RuntimeError("Agent Loop sidecar or rollback script is missing.")
     run(["gh", "auth", "status", "--hostname", "github.com"])
     metadata = json.loads(run(["gh", "api", f"repos/{repo}"]))
@@ -115,6 +116,13 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     rollback_target = APP / "rollback-agent-loop.sh"
     rollback_target.write_text(rollback_source.read_text(encoding="utf-8"), encoding="utf-8")
     os.chmod(rollback_target, 0o700)
+    maintenance_target = APP / "maintenance.py"
+    maintenance_target.write_text(maintenance_source.read_text(encoding="utf-8"), encoding="utf-8")
+    os.chmod(maintenance_target, 0o700)
+
+    maintenance_launcher = Path(prefix) / "bin" / "pushbridge-maintenance"
+    maintenance_launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash\nset -Eeuo pipefail\nexec python \"$HOME/.local/share/pushbridge/maintenance.py\" \"$@\"\n""", encoding="utf-8")
+    os.chmod(maintenance_launcher, 0o700)
 
     agent_launcher = Path(prefix) / "bin" / "pushbridge-agent"
     agent_launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
