@@ -242,9 +242,9 @@ def set_workflow_url(url):
 def tunnel_loop():
  global tunnel_proc
  key=cfg["ssh_key"];kh=cfg["known_hosts"]
- args=["ssh","-n","-T","-i",key,"-o","IdentitiesOnly=yes","-o","UserKnownHostsFile="+kh,"-o","StrictHostKeyChecking=yes","-o","ServerAliveInterval=30","-o","ServerAliveCountMax=3","-o","ExitOnForwardFailure=yes","-R",f"80:127.0.0.1:{PORT}","proxy.tunnl.gg","output=json"]
+ args=["ssh","-n","-T","-i",key,"-o","IdentitiesOnly=yes","-o","UserKnownHostsFile="+kh,"-o","StrictHostKeyChecking=yes","-o","ServerAliveInterval=30","-o","ServerAliveCountMax=3","-o","ExitOnForwardFailure=yes","-R",f"80:127.0.0.1:{PORT}","stable@proxy.tunnl.gg","output=json"]
  while not stop.is_set():
-  log("Starting anonymous random-URL tunnl.gg SSH tunnel")
+  log("Starting stable-key tunnl.gg SSH tunnel")
   try:
    p=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
    tunnel_proc=p
@@ -259,6 +259,7 @@ def tunnel_loop():
       if not url.startswith("https://") or not url.endswith(".tunnl.gg"):log("Unexpected tunnel URL");continue
       changed=cfg.get("tunnel_url")!=url;cfg["tunnel_url"]=url;writej(CONFIG,cfg);log("Tunnel URL "+url)
       if changed:set_workflow_url(url)
+      else:log("Tunnel URL unchanged; stable identity confirmed")
      elif x.get("event")=="request":log("Request "+str(x.get("method"))+" "+str(x.get("path"))+" => "+str(x.get("status")))
      elif x.get("event")=="notice":log("tunnl notice "+json.dumps(x)[:500])
      else:log("tunnl "+line[:500])

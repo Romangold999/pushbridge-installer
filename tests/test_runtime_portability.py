@@ -64,9 +64,10 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn('metadata.get("private") is not False', source)
         self.assertIn('NamedTemporaryFile', source)
         self.assertIn('launcher.write_text', source)
-        self.assertNotIn('link@proxy.tunnl.gg', source)
-        self.assertIn('proxy.tunnl.gg","output=json', (ROOT / "runtime/bridge.py").read_text(encoding="utf-8"))
-        self.assertNotIn("stable@proxy.tunnl.gg", (ROOT / "runtime/bridge.py").read_text(encoding="utf-8"))
+        self.assertIn('link@proxy.tunnl.gg', source)
+        self.assertIn('"tunnel_mode": "pending_registration"', source)
+        self.assertIn('"stable@proxy.tunnl.gg","output=json"', (ROOT / "runtime/bridge.py").read_text(encoding="utf-8"))
+        self.assertIn('logs|log)', source)
 
     def test_oidc_replay_protection_is_persistent_and_scoped(self):
         source = (ROOT / "runtime/bridge.py").read_text(encoding="utf-8")
@@ -151,7 +152,7 @@ class RuntimePortabilityTests(unittest.TestCase):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         for command in ("pushbridge start", "pushbridge status", "pushbridge logs", "pushbridge stop"):
             self.assertIn(command, source)
-        self.assertNotIn("pushbridge register", source)
+        self.assertIn("pushbridge register", source)
         self.assertIn("start_pushbridge", source)
 
 
