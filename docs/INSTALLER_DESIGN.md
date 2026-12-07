@@ -26,8 +26,8 @@ The existing event-driven implementation in `Romangold999/termux-bridge`, branch
 7. CLI creates the customer's repository with `gh repo create NAME --public` (never `--private`), then reads repository metadata and verifies public visibility.
 8. Installer creates the dedicated branch and uploads the reviewed runtime/workflow files.
 9. Installer generates a unique Ed25519 SSH key pair locally and verifies the pinned tunnl.gg host fingerprint. The private key remains on the customer's device.
-10. Installer automatically starts the daemon. It connects to `proxy.tunnl.gg` without the `stable@` account-only username, receiving an anonymous random HTTPS URL without browser/email registration.
-11. Daemon publishes the validated URL into `push-bridge/tunnel-url.txt`; each reconnect republishes the new random URL. The workflow requests OIDC and is limited to changes to `push-bridge/command.json`.
+10. Installer automatically starts the daemon. It connects to `proxy.tunnl.gg` first registers the device SSH public key once through `link@proxy.tunnl.gg` and the customer confirms the free email sign-in link. The daemon then connects as `stable@proxy.tunnl.gg`, deriving the same HTTPS URL from that registered key on every reconnect.
+11. Daemon publishes the validated stable URL into `push-bridge/tunnel-url.txt` when first established or when the key-derived URL changes. Reconnects with the same registered key return the same URL. The workflow requests OIDC and is limited to changes to `push-bridge/command.json`.
 12. A harmless end-to-end test is run; success is reported only after the matching result ID, sequence and exit code are verified.
 
 ## 4. Why public repositories
@@ -96,7 +96,7 @@ HTTP 202 means accepted, not completed. No polling daemon is planned.
 For every fresh installation, generate or obtain independently:
 - the customer's own GitHub CLI login (never copy the maintainer's `~/.config/gh` data);
 - a fresh Ed25519 SSH key pair, with the private key stored only on that customer's device;
-- a fresh tunnel/provider registration and customer-specific HTTPS endpoint;
+- a fresh per-device tunnl.gg SSH key registration and key-derived stable HTTPS endpoint;
 - a new device identity, local config, command journal and replay-protection state;
 - any local signing/encryption material required by the final runtime.
 
@@ -109,6 +109,6 @@ A clean install must start with an empty customer state directory. A reinstall m
 ## 10. Current blockers
 
 - The runtime daemon still needs per-customer repository/branch configuration and removal of legacy developer-specific token/config dependencies.
-- A fail-closed `payload.py` module now stages only caller-allowlisted UTF-8 files, rejects credential/runtime paths and symlinks, and scans likely secret patterns. It is not yet wired into customer repository upload; that integration remains a release blocker.
+- A fail-closed `payload.py` module now stages only caller-allowlisted UTF-8 files, rejects credential/runtime paths and symlinks, and scans likely secret patterns. It is wired into customer repository upload.
 - Per-customer SSH key generation and pinned host-key verification are implemented in the local initializer; live tunnl.gg registration and full connection verification are not yet tested.
 - OIDC validation, durable replay protection and end-to-end testing on a separate account/device remain required.
