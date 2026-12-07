@@ -9,6 +9,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path.home() / ".config" / "pushbridge"
@@ -32,9 +33,15 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
         raise ValueError("Repository must be owner/name.")
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", branch) or ".." in branch.split("/"):
         raise ValueError("Invalid branch name.")
-    for binary in ("gh", "ssh", "ssh-keygen"):
+    for binary in ("gh", "ssh", "ssh-keygen", "python"):
         if not shutil.which(binary):
             raise RuntimeError(f"Required command missing: {binary}")
+    prefix = os.environ.get("PREFIX", "")
+    if not prefix.startswith("/data/data/com.termux/files/usr"):
+        raise RuntimeError("This installer must run inside Android Termux.")
+    daemon_source = Path(__file__).with_name("bridge.py")
+    if not daemon_source.is_file():
+        raise RuntimeError("Portable daemon file is missing beside setup.py.")
     run(["gh", "auth", "status", "--hostname", "github.com"])
     metadata = json.loads(run(["gh", "api", f"repos/{repo}"]))
     if metadata.get("private") is not False or metadata.get("visibility") != "public":
@@ -56,18 +63,28 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     if KEY.exists() or Path(str(KEY) + ".pub").exists():
         raise RuntimeError("A key already exists at the PushBridge key path; refusing to reuse it.")
 
-    run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(KEY)])
-    os.chmod(KEY, 0o600)
-    os.chmod(Path(str(KEY) + ".pub"), 0o644)
+    try:
+        run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(KEY)])
+        os.chmod(KEY, 0o600)
+        os.chmod(Path(str(KEY) + ".pub"), 0o644)
 
-    fingerprint = run(["ssh-keygen", "-lf", "-", "-E", "sha256"], input_text=HOST_KEY + "\n")
-    if EXPECTED_FINGERPRINT not in fingerprint:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as host_file:
+            host_file.write(HOST_KEY + "\n")
+            host_path = Path(host_file.name)
+        try:
+            fingerprint = run(["ssh-keygen", "-lf", str(host_path), "-E", "sha256"])
+        finally:
+            host_path.unlink(missing_ok=True)
+        if EXPECTED_FINGERPRINT not in fingerprint:
+            raise RuntimeError("Pinned tunnl.gg host key fingerprint mismatch.")
+
+        KNOWN.write_text(HOST_KEY + "\n", encoding="utf-8")
+        os.chmod(KNOWN, 0o600)
+    except Exception:
         KEY.unlink(missing_ok=True)
         Path(str(KEY) + ".pub").unlink(missing_ok=True)
-        raise RuntimeError("Pinned tunnl.gg host key fingerprint mismatch.")
-
-    KNOWN.write_text(HOST_KEY + "\n", encoding="utf-8")
-    os.chmod(KNOWN, 0o600)
+        KNOWN.unlink(missing_ok=True)
+        raise
     config = {
         "version": 1,
         "repo": repo,
@@ -82,12 +99,67 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     os.chmod(temporary, 0o600)
     temporary.replace(CONFIG)
 
-    daemon_source = Path(__file__).with_name("bridge.py")
-    if not daemon_source.is_file():
-        raise RuntimeError("Portable daemon file is missing beside setup.py.")
     daemon_target = APP / "bridge.py"
     daemon_target.write_text(daemon_source.read_text(encoding="utf-8"), encoding="utf-8")
     os.chmod(daemon_target, 0o700)
+
+    launcher = Path(prefix) / "bin" / "pushbridge"
+    launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+ROOT="$HOME/.config/pushbridge"
+APP="$HOME/.local/share/pushbridge"
+PID="$ROOT/daemon.pid"
+LOG="$ROOT/bridge.log"
+KEY="$HOME/.ssh/pushbridge_ed25519"
+KNOWN="$ROOT/known_hosts"
+mkdir -p "$ROOT"
+case "${1:-status}" in
+  register)
+    exec ssh -tt -i "$KEY" -o IdentitiesOnly=yes -o UserKnownHostsFile="$KNOWN" -o StrictHostKeyChecking=yes link@proxy.tunnl.gg
+    ;;
+  start)
+    if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
+      echo "PushBridge уже запущен (PID $(cat "$PID"))."; exit 0
+    fi
+    command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
+    nohup python "$APP/bridge.py" >> "$LOG" 2>&1 </dev/null &
+    echo $! > "$PID"; chmod 600 "$PID"
+    sleep 2
+    if kill -0 "$(cat "$PID")" 2>/dev/null; then
+      echo "PushBridge запущен (PID $(cat "$PID"))."
+    else
+      rm -f "$PID"; echo "Не удалось запустить. Последние строки лога:"; tail -n 40 "$LOG" 2>/dev/null || true; exit 1
+    fi
+    ;;
+  stop)
+    if [[ -f "$PID" ]]; then
+      kill -TERM "$(cat "$PID")" 2>/dev/null || true
+      rm -f "$PID"
+    fi
+    command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
+    echo "Команда остановки отправлена."
+    ;;
+  status)
+    if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
+      echo "PushBridge: RUNNING (PID $(cat "$PID"))"
+    else
+      echo "PushBridge: STOPPED"
+    fi
+    python - "$ROOT/config.json" <<'PY'
+import json,sys
+try:
+ d=json.load(open(sys.argv[1],encoding="utf-8"))
+ print("Repository:",d.get("repo","unknown"))
+ print("Tunnel URL:",d.get("tunnel_url") or "ожидается запуск")
+except Exception:
+ print("Конфигурация не найдена.")
+PY
+    ;;
+  logs) tail -n 100 "$LOG" 2>/dev/null || echo "Лог пока пуст." ;;
+  *) echo "Использование: pushbridge {register|start|stop|status|logs}"; exit 2 ;;
+esac
+""", encoding="utf-8")
+    os.chmod(launcher, 0o700)
     return config
 
 
