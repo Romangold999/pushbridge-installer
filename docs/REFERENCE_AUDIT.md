@@ -59,3 +59,8 @@ The current setup script has a separate `pushbridge register` operation using SS
 6. Validate the complete command schema, including operation.
 7. Define repository privacy and controller write-access policy.
 8. Add automated tests for normal, duplicate, replay, timeout, restart, 502, 409 and failed-result-publication paths.
+
+
+## Mandatory migration isolation rule
+
+The audited implementation is a reference for protocol behavior only. Customer provisioning must not copy any maintainer-specific configuration or runtime state. The migration must extract reviewed source files into an allowlisted payload and exclude all credentials, tokens, private keys, local config, tunnel registration data, logs, journals, replay state and caches. Every customer gets a separate GitHub CLI login, SSH key pair, tunnel registration, device identity, local state and repository. Run secret scanning on the exact staged payload before committing it to the customer's public repository; fail closed on any suspected secret.
