@@ -109,6 +109,6 @@ A clean install must start with an empty customer state directory. A reinstall m
 ## 10. Current blockers
 
 - The runtime daemon still needs per-customer repository/branch configuration and removal of legacy developer-specific token/config dependencies.
-- The installer needs an explicit source allowlist and automated secret/leak scanning before upload.
+- A fail-closed `payload.py` module now stages only caller-allowlisted UTF-8 files, rejects credential/runtime paths and symlinks, and scans likely secret patterns. It is not yet wired into customer repository upload; that integration remains a release blocker.
 - Per-customer SSH key generation, tunnl.gg registration and host-key verification are not implemented.
 - OIDC validation, durable replay protection and end-to-end testing on a separate account/device remain required.
