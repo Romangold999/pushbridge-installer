@@ -1,0 +1,20 @@
+import unittest
+from unittest.mock import patch
+
+from pushbridge_installer import provision
+
+
+class ProvisionTests(unittest.TestCase):
+    @patch.object(provision, "build_payload")
+    def test_final_staged_payload_is_secret_scanned(self, build_payload):
+        build_payload.return_value = {
+            "runtime/push-bridge.yml": "name: workflow\n",
+            "runtime/bridge.py": "password = 'this-is-a-secret-value'\n",
+            "runtime/setup.py": "print('setup')\n",
+        }
+        with self.assertRaises(provision.PayloadError):
+            provision.provision_runtime(".", "demo/pushbridge", {"login": "demo", "id": 7})
+
+
+if __name__ == "__main__":
+    unittest.main()
