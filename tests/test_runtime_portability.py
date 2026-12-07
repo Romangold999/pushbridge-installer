@@ -1,4 +1,6 @@
 import ast
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -34,7 +36,7 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn('metadata.get("private") is not False', source)
         self.assertIn('NamedTemporaryFile', source)
         self.assertIn('launcher.write_text', source)
-        self.assertIn('pushbridge register', source)
+        self.assertIn('link@proxy.tunnl.gg', source)
 
     def test_oidc_replay_protection_is_persistent_and_scoped(self):
         source = (ROOT / "runtime/bridge.py").read_text(encoding="utf-8")
@@ -42,6 +44,23 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn('writej(OIDC_JTI,persisted)', source)
         self.assertIn('subject mismatch', source)
         self.assertIn('replayed jti (persistent)', source)
+
+    def test_generated_launcher_has_valid_bash_syntax(self):
+        source = (ROOT / "runtime/setup.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        launcher = None
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "write_text":
+                if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    if node.args[0].value.startswith("#!/data/data/com.termux"):
+                        launcher = node.args[0].value
+                        break
+        self.assertIsNotNone(launcher, "Termux launcher template not found")
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".sh") as script:
+            script.write(launcher)
+            script.flush()
+            result = subprocess.run(["bash", "-n", script.name], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_installer_prints_supported_lifecycle_commands(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
