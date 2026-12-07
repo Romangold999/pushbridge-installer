@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .payload import build_payload
+from .payload import build_payload, scan_text
 
 
 RUNTIME_ALLOWLIST = [
@@ -53,6 +53,10 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
         "repository readers. Shell commands run with Termux app-user permissions; "
         "there is no shell sandbox.\n"
     )
+
+    # Scan the final, exact set of files after generated files and path rewrites.
+    for staged_path, staged_content in payload.items():
+        scan_text(staged_path, staged_content)
 
     with tempfile.TemporaryDirectory(prefix="pushbridge-customer-") as temp:
         work = Path(temp)
