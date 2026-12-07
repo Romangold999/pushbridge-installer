@@ -24,6 +24,13 @@ trap cleanup EXIT
 say "Загружаю установщик..."
 git clone --depth 1 https://github.com/Romangold999/pushbridge-installer.git "$WORK_DIR/repo" || fail "Не удалось загрузить репозиторий установщика."
 export PYTHONPATH="$WORK_DIR/repo/src"
+say "Проверяю авторизацию GitHub..."
+if ! gh auth status --hostname github.com >/dev/null 2>&1; then
+  python -m pushbridge_installer.cli auth || fail "Авторизация GitHub не завершена."
+else
+  say "GitHub CLI уже авторизован."
+fi
+python -m pushbridge_installer.cli whoami || fail "Не удалось подтвердить GitHub-аккаунт."
 CONFIG="$HOME/.config/pushbridge/config.json"
 if [[ -e "$CONFIG" ]]; then
   say "Найдена существующая установка. Новый GitHub-репозиторий создаваться НЕ будет."
@@ -33,13 +40,6 @@ if [[ -e "$CONFIG" ]]; then
   say "Существующий PushBridge проверен/восстановлен. Репозиторий, SSH-ключ и tunnel identity сохранены."
   exit 0
 fi
-say "Проверяю авторизацию GitHub..."
-if ! gh auth status --hostname github.com >/dev/null 2>&1; then
-  python -m pushbridge_installer.cli auth || fail "Авторизация GitHub не завершена."
-else
-  say "GitHub CLI уже авторизован."
-fi
-python -m pushbridge_installer.cli whoami || fail "Не удалось подтвердить GitHub-аккаунт."
 printf '\nИмя нового публичного репозитория [pushbridge]: '
 read -r REPO_NAME
 REPO_NAME="${REPO_NAME:-pushbridge}"
