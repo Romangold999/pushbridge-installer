@@ -40,8 +40,12 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     if not prefix.startswith("/data/data/com.termux/files/usr"):
         raise RuntimeError("This installer must run inside Android Termux.")
     daemon_source = Path(__file__).with_name("bridge.py")
+    agent_source = Path(__file__).with_name("agent_loop.py")
+    rollback_source = Path(__file__).with_name("rollback-agent-loop.sh")
     if not daemon_source.is_file():
         raise RuntimeError("Portable daemon file is missing beside setup.py.")
+    if not agent_source.is_file() or not rollback_source.is_file():
+        raise RuntimeError("Agent Loop sidecar or rollback script is missing.")
     run(["gh", "auth", "status", "--hostname", "github.com"])
     metadata = json.loads(run(["gh", "api", f"repos/{repo}"]))
     if metadata.get("private") is not False or metadata.get("visibility") != "public":
@@ -102,6 +106,29 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     daemon_target = APP / "bridge.py"
     daemon_target.write_text(daemon_source.read_text(encoding="utf-8"), encoding="utf-8")
     os.chmod(daemon_target, 0o700)
+
+    # Install Agent Loop as an independent sidecar. The daemon, tunnel and
+    # GitHub Actions workflow are deliberately not modified by this feature.
+    agent_target = APP / "agent_loop.py"
+    agent_target.write_text(agent_source.read_text(encoding="utf-8"), encoding="utf-8")
+    os.chmod(agent_target, 0o700)
+    rollback_target = APP / "rollback-agent-loop.sh"
+    rollback_target.write_text(rollback_source.read_text(encoding="utf-8"), encoding="utf-8")
+    os.chmod(rollback_target, 0o700)
+
+    agent_launcher = Path(prefix) / "bin" / "pushbridge-agent"
+    agent_launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+exec python "$HOME/.local/share/pushbridge/agent_loop.py" "$@"
+""", encoding="utf-8")
+    os.chmod(agent_launcher, 0o700)
+
+    rollback_launcher = Path(prefix) / "bin" / "rollback-agent-loop"
+    rollback_launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+exec bash "$HOME/.local/share/pushbridge/rollback-agent-loop.sh"
+""", encoding="utf-8")
+    os.chmod(rollback_launcher, 0o700)
 
     launcher = Path(prefix) / "bin" / "pushbridge"
     launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
