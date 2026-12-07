@@ -58,7 +58,7 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
         existing = json.loads(CONFIG.read_text(encoding="utf-8"))
         if existing.get("repo") != repo:
             raise RuntimeError("A different PushBridge identity already exists here; refusing to overwrite it.")
-        raise RuntimeError("This PushBridge identity is already initialized; use the update command.")
+        raise RuntimeError("This PushBridge identity is already initialized; refusing to overwrite its keys or state.")
 
     if KEY.exists() or Path(str(KEY) + ".pub").exists():
         raise RuntimeError("A key already exists at the PushBridge key path; refusing to reuse it.")
