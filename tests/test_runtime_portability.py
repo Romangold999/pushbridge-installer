@@ -32,7 +32,21 @@ class RuntimePortabilityTests(unittest.TestCase):
         source = (ROOT / "runtime/setup.py").read_text(encoding="utf-8")
         self.assertIn('secrets.token_hex(16)', source)
         self.assertIn('metadata.get("private") is not False', source)
-        self.assertIn('ssh-keygen', source)
+        self.assertIn('NamedTemporaryFile', source)
+        self.assertIn('launcher.write_text', source)
+        self.assertIn('pushbridge register', source)
+
+    def test_oidc_replay_protection_is_persistent_and_scoped(self):
+        source = (ROOT / "runtime/bridge.py").read_text(encoding="utf-8")
+        self.assertIn('OIDC_JTI=ROOT+"/oidc-jti.json"', source)
+        self.assertIn('writej(OIDC_JTI,persisted)', source)
+        self.assertIn('subject mismatch', source)
+        self.assertIn('replayed jti (persistent)', source)
+
+    def test_installer_prints_supported_lifecycle_commands(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        for command in ("pushbridge register", "pushbridge start", "pushbridge status", "pushbridge logs", "pushbridge stop"):
+            self.assertIn(command, source)
 
 
 if __name__ == "__main__":
