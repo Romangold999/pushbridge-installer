@@ -4,6 +4,8 @@
 !.env.example
 *.token
 *.secret
+github-auth.json
+github-auth.json.*
 secrets/
 credentials/
 private/
