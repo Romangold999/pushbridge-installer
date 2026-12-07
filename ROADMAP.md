@@ -22,7 +22,9 @@
 - [ ] Strengthen command schema validation and replay protection.
 - [ ] Pin workflow actions to immutable commit SHAs.
 - [ ] Ensure public command/result files never contain secrets or personal data.
-- [ ] Build customer payload from an explicit source allowlist; never copy maintainer runtime/home state.
+- [x] Implement explicit allowlist payload builder; never recursively copy maintainer runtime/home state.
+- [x] Add secret-pattern scanning and reject symlink/runtime/credential paths before staging.
+- [ ] Wire the validated payload builder into customer repository upload.
 - [ ] Add secret scanning of the exact staged payload and fail closed on findings.
 - [ ] Generate fresh per-customer SSH keys, device identity, tunnel registration, config and journal.
 - [ ] Verify a second clean customer install cannot access or inherit the first customer's state.
