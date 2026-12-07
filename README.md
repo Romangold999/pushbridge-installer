@@ -9,7 +9,7 @@ One-command provisioning for a personal PushBridge on Android Termux.
 
 - Every customer's PushBridge repository is **public**. Private repositories are not an option in the installer.
 - Public repository content is visible to everyone. No tokens, passwords, private keys, tunnel credentials or personal data may ever be committed.
-- Termux base packages are repaired/upgraded with `apt update && apt full-upgrade` **before** any use of Git, GitHub CLI or the `pkg` wrapper. This avoids the known Termux failure where `pkg` cannot start because its curl-based mirror check encounters mismatched curl/libcurl/OpenSSL libraries.
+- The installer updates package indexes and installs required tools through `apt`; it does not run a full system upgrade on every rerun.
 - Package installation uses `apt` directly, so a first-run install does not depend on a previously selected `pkg` mirror.
 - The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
 - GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
@@ -30,18 +30,18 @@ The installer does not run `pkg update` or `pkg upgrade` before repairing the pa
 
 ### Recovery when the initial download command itself cannot run
 
-If the existing Termux installation already has a broken curl executable, the one-line download cannot fetch the installer. First run this built-in package-manager recovery command manually:
+If curl is already broken, the first download cannot start. Run this short recovery command manually, then retry the installer:
 
 ```bash
-apt update && apt full-upgrade -y
+apt update && apt install --reinstall -y curl libcurl openssl
 ```
 
-Then retry the one-command entry point. This is the documented Termux recovery path for broken curl caused by a partial package upgrade. If `apt update` reports an unavailable or invalid repository, run `termux-change-repo`, choose an official Termux mirror, then repeat the apt command. Do not delete Termux's `$PREFIX` or reinstall the app as the first response.
+If `apt update` reports an unavailable repository, run `termux-change-repo` and select an official Termux mirror. Do not delete Termux's `$PREFIX` or reinstall Termux as the first response. The installer cannot repair a broken downloader before it has been downloaded; this is the one unavoidable bootstrap exception.
 
 ## Customer flow
 
 1. Verify Android/Termux and architecture.
-2. Refresh the complete Termux package set with `apt update && apt full-upgrade -y`.
+2. Update package indexes and install required Termux tools with `apt`.
 3. Verify curl and Git HTTPS; install `git`, `python`, `openssh`, `curl` and `gh` through apt.
 4. Start GitHub CLI Device Flow login, if needed.
 5. Verify the signed-in GitHub account.
@@ -49,7 +49,15 @@ Then retry the one-command entry point. This is the documented Termux recovery p
 7. Upload only reviewed runtime files and the OIDC workflow.
 8. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
 9. Run `pushbridge register` and finish tunnl.gg's browser/email confirmation.
-10. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.\n\n## Automatic checks, repair and removal\n\n- The installer detects an existing `~/.config/pushbridge/config.json` before creating a repository. It will not create a duplicate repository or replace an existing device identity.\n- `pushbridge-maintenance check` checks config, SSH identity files, runtime files, launchers and whether the configured GitHub repository is public.\n- Re-running the installer on an existing installation refreshes only local runtime source files and preserves config, SSH keys, repository and tunnel identity. If config or identity files are missing/corrupt, it stops rather than guessing or generating replacement keys.\n- `pushbridge-maintenance uninstall` asks for the exact confirmation phrase, stops the matching daemon when it can verify its command line, and moves only PushBridge local files into a private recovery backup. It does not delete the GitHub repository or tunnl.gg account.\n- The backup is under `~/.local/share/pushbridge-uninstall-backups/`. Review it before manually deleting it. A remote GitHub repository must be deleted separately by its owner.
+10. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.
+
+## Automatic checks, repair and removal
+
+- The installer detects an existing `~/.config/pushbridge/config.json` before creating a repository. It will not create a duplicate repository or replace an existing device identity.
+- `pushbridge-maintenance check` checks config, SSH identity files, runtime files, launchers and whether the configured GitHub repository is public.
+- Re-running the installer on an existing installation refreshes only local runtime source files and preserves config, SSH keys, repository and tunnel identity. If config or identity files are missing/corrupt, it stops rather than guessing or generating replacement keys.
+- `pushbridge-maintenance uninstall` asks for the exact confirmation phrase, stops the matching daemon when it can verify its command line, and moves only PushBridge local files into a private recovery backup. It does not delete the GitHub repository or tunnl.gg account.
+- The backup is under `~/.local/share/pushbridge-uninstall-backups/`. Review it before manually deleting it. A remote GitHub repository must be deleted separately by its owner.
 
 ## Agent Loop (resumable task journal)
 
@@ -66,7 +74,8 @@ Commands:
 - `pushbridge-agent update --status WAITING_CHATGPT` — wait for the next ChatGPT session.
 - `pushbridge-agent update --status NEED_RECOVERY` — mark an interrupted or failed task.
 - `pushbridge-agent update --status COMPLETED` — mark completion.
-- `rollback-agent-loop` — remove only the Agent Loop sidecar and its local journal; it does not stop or alter PushBridge core, keys, config, repository or tunnel.\n- `pushbridge-maintenance check|repair|uninstall` — verify, repair local runtime files, or safely remove the local installation (with backup).
+- `rollback-agent-loop` — remove only the Agent Loop sidecar and its local journal; it does not stop or alter PushBridge core, keys, config, repository or tunnel.
+- `pushbridge-maintenance check|repair|uninstall` — verify, repair local runtime files, or safely remove the local installation (with backup).
 
 ## Lifecycle commands
 
