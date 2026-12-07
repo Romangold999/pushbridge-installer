@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from pushbridge_installer import provision
+from pushbridge_installer.payload import PayloadError
 
 
 class ProvisionTests(unittest.TestCase):
@@ -12,7 +13,7 @@ class ProvisionTests(unittest.TestCase):
             "runtime/bridge.py": "password = 'this-is-a-secret-value'\n",
             "runtime/setup.py": "print('setup')\n",
         }
-        with self.assertRaises(provision.PayloadError):
+        with self.assertRaises(PayloadError):
             provision.provision_runtime(".", "demo/pushbridge", {"login": "demo", "id": 7})
 
 
