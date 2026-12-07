@@ -1,0 +1,23 @@
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+*.token
+*.secret
+secrets/
+credentials/
+private/
+*.pem
+*.key
+id_ed25519
+id_ed25519.pub
+known_hosts
+config.json
+*.log
+*.pid
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
