@@ -48,6 +48,7 @@ def check():
         ("known_hosts", CONFIG_DIR / "known_hosts"),
         ("daemon", APP / "bridge.py"),
         ("Agent Loop", APP / "agent_loop.py"),
+        ("Agent Loop rollback", APP / "rollback-agent-loop.sh"),
         ("maintenance", APP / "maintenance.py"),
     )
     for label, path in paths:
@@ -162,7 +163,7 @@ def uninstall():
                 pid = int(raw)
                 proc = Path(f"/proc/{pid}/cmdline")
                 cmdline = proc.read_bytes().replace(bytes([0]), b" ").decode(errors="replace") if proc.exists() else ""
-                if "bridge.py" in cmdline:
+                if str(APP / "bridge.py") in cmdline:
                     subprocess.run(["kill", "-TERM", str(pid)], check=False)
         except Exception as exc:
             print("Warning: daemon stop check:", exc)
