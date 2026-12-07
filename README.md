@@ -49,7 +49,7 @@ The target runtime preserves the event-driven model: GitHub Actions + GitHub OID
 
 ## Current development state
 
-The first provisioning slice now installs Termux packages (including `gh`), signs in through GitHub CLI, and creates/verifies a public repository. It does **not** yet deploy the PushBridge daemon, OIDC workflow or tunnel.
+The first provisioning slice now installs Termux packages (including `gh`), signs in through GitHub CLI, and creates/verifies a public repository. It now uploads a portable daemon and OIDC workflow template, creates a fresh local device identity and SSH key, and keeps the private key on the customer's device. Tunnel registration and end-to-end verification remain untested.
 
 - [x] Separate public installer repository created.
 - [x] Existing event-driven PushBridge architecture audited.
@@ -58,9 +58,9 @@ The first provisioning slice now installs Termux packages (including `gh`), sign
 - [x] Termux dependency bootstrap designed to install `gh` before using it.
 - [x] Replace customer authorization/provisioning with the GitHub CLI implementation.
 - [x] Add the initial Termux bootstrap script and CLI provisioning tests.
-- [ ] Refactor the daemon for per-customer repository/branch configuration.
-- [ ] Implement safe public-repository file provisioning.
-- [ ] Implement tunnl.gg registration and OIDC end-to-end validation.
+- [x] Add a portable customer daemon that reads repository/branch from local config and uses the customer's own `gh` login (CI syntax/static tests added).
+- [x] Add public-only customer runtime provisioning from an explicit secret-scanned allowlist (CI coverage added).
+- [ ] Complete tunnel registration/start lifecycle and verify OIDC end-to-end on a disposable device.
 - [ ] Validate on a disposable GitHub account and separate Android device.
 
 ## Important
