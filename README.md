@@ -9,7 +9,8 @@ One-command provisioning for a personal PushBridge on Android Termux.
 
 - Every customer's PushBridge repository is **public**. Private repositories are not an option in the installer.
 - Public repository content is visible to everyone. No tokens, passwords, private keys, tunnel credentials or personal data may ever be committed.
-- Termux dependencies are installed before any GitHub command is invoked.
+- Termux base packages are repaired/upgraded with `apt update && apt full-upgrade` **before** any use of Git, GitHub CLI or the `pkg` wrapper. This avoids the known Termux failure where `pkg` cannot start because its curl-based mirror check encounters mismatched curl/libcurl/OpenSSL libraries.
+- Package installation uses `apt` directly, so a first-run install does not depend on a previously selected `pkg` mirror.
 - The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
 - GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
 - Every customer receives their own GitHub login, SSH key pair, tunnel registration, device identity and local runtime state. No maintainer/customer credentials or keys are copied or reused.
@@ -23,21 +24,32 @@ Run inside Android Termux:
 bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-installer/main/install.sh)
 ```
 
-The installer prepares Termux, installs `gh`, signs the customer into GitHub using Device Flow, creates a **public** customer repository, provisions the runtime, creates a fresh device identity and installs the `pushbridge` lifecycle command.
+The installer first runs a complete Termux package refresh using `apt`, then verifies that curl and Git HTTPS work, installs dependencies, signs the customer into GitHub using Device Flow, creates a **public** customer repository, provisions the runtime, creates a fresh device identity and installs the `pushbridge` lifecycle command.
 
-The installer also requests GitHub's additional `workflow` OAuth scope so it can add the Actions workflow to the customer's repository. The customer must still complete tunnl.gg's interactive SSH-key registration. This provider confirmation cannot safely be automated away.
+The installer does not run `pkg update` or `pkg upgrade` before repairing the package set. This is intentional: Termux's `pkg` wrapper uses curl for mirror checks and can fail precisely when curl/libcurl/OpenSSL are out of sync.
+
+### Recovery when the initial download command itself cannot run
+
+If the existing Termux installation already has a broken curl executable, the one-line download cannot fetch the installer. First run this built-in package-manager recovery command manually:
+
+```bash
+apt update && apt full-upgrade -y
+```
+
+Then retry the one-command entry point. This is the documented Termux recovery path for broken curl caused by a partial package upgrade. If `apt update` reports an unavailable or invalid repository, run `termux-change-repo`, choose an official Termux mirror, then repeat the apt command. Do not delete Termux's `$PREFIX` or reinstall the app as the first response.
 
 ## Customer flow
 
 1. Verify Android/Termux and architecture.
-2. Install Termux packages (including GitHub CLI) using `pkg`.
-3. Start GitHub CLI Device Flow login, if needed.
-4. Verify the signed-in GitHub account.
-5. Create and verify a **public** customer repository.
-6. Upload only reviewed runtime files and the OIDC workflow.
-7. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
-8. Run `pushbridge register` and finish tunnl.gg's browser/email confirmation.
-9. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.
+2. Refresh the complete Termux package set with `apt update && apt full-upgrade -y`.
+3. Verify curl and Git HTTPS; install `git`, `python`, `openssh`, `curl` and `gh` through apt.
+4. Start GitHub CLI Device Flow login, if needed.
+5. Verify the signed-in GitHub account.
+6. Create and verify a **public** customer repository.
+7. Upload only reviewed runtime files and the OIDC workflow.
+8. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
+9. Run `pushbridge register` and finish tunnl.gg's browser/email confirmation.
+10. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.
 
 ## Agent Loop (resumable task journal)
 
