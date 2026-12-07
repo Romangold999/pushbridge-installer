@@ -21,13 +21,13 @@ The existing event-driven implementation in `Romangold999/termux-bridge`, branch
 2. Bootstrap verifies `$PREFIX`, `pkg`, Android and ABI; it stops with an explanation if this is not Termux.
 3. Bootstrap updates package metadata and installs only the required packages that are missing. It must not invoke `gh` before checking/installing it.
 4. Bootstrap downloads the installer source from this public repository and invokes its CLI.
-5. CLI runs `gh auth login --hostname github.com --git-protocol https --web`. GitHub CLI displays a one-time code and device-login URL; the customer approves access in their browser.
+5. CLI runs `gh auth login --hostname github.com --git-protocol https --web --scopes workflow` when a new login is needed. If an existing login lacks the `workflow` OAuth scope, the CLI runs `gh auth refresh --scopes workflow`. GitHub CLI displays a one-time code and device-login URL; the customer approves access in their browser.
 6. CLI verifies the active account with `gh api user`. It must not print or export the OAuth token.
 7. CLI creates the customer's repository with `gh repo create NAME --public` (never `--private`), then reads repository metadata and verifies public visibility.
 8. Installer creates the dedicated branch and uploads the reviewed runtime/workflow files.
 9. Installer generates a unique Ed25519 SSH key pair locally. The private key remains on the customer's device. It verifies tunnl.gg host fingerprint before registration.
 10. Customer completes the separate tunnl.gg registration/confirmation process using a newly generated per-install identity; never reuse the maintainer's tunnel account/session or SSH key.
-11. Installer configures the workflow's HTTPS tunnel endpoint, OIDC permissions and repository/ref validation.
+11. Customer runs `pushbridge register` and completes tunnl.gg's interactive confirmation. Customer then runs `pushbridge start`; the daemon publishes the validated HTTPS tunnel URL into `push-bridge/tunnel-url.txt`. The workflow requests OIDC and is limited to changes to `push-bridge/command.json`.
 12. A harmless end-to-end test is run; success is reported only after the matching result ID, sequence and exit code are verified.
 
 ## 4. Why public repositories
@@ -53,7 +53,7 @@ The installer must never read credentials from the maintainer's device or copy a
 
 ## 6. OIDC runtime authentication
 
-GitHub Actions requests a short-lived OIDC identity token with audience `termux-push-bridge` (`id-token: write`). The phone validates issuer, audience, signature, repository, branch/ref, event, time claims and replay controls before processing the event.
+GitHub Actions requests a short-lived OIDC identity token with audience `termux-push-bridge` (`id-token: write`). The phone validates issuer, audience, RS256 signature, repository, branch/ref, subject, event, time claims and a persistent JTI replay journal before processing the event. Command IDs and sequences are also persisted; a corrupt replay journal causes execution to fail closed.
 
 OIDC is separate from the GitHub CLI login:
 - CLI login authorizes the user to create and populate their repository.
