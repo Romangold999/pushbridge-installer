@@ -40,7 +40,7 @@ def require_gh() -> None:
     if not shutil.which("gh"):
         raise InstallerError(
             "GitHub CLI (gh) is missing. In Termux, install dependencies first: "
-            "pkg update && pkg install git python openssh curl gh"
+            "apt update && apt install -y git python openssh curl gh"
         )
 
 
