@@ -13,6 +13,9 @@ RUNTIME_ALLOWLIST = [
     "runtime/bridge.py",
     "runtime/setup.py",
     "runtime/push-bridge.yml",
+    "runtime/agent_loop.py",
+    "runtime/rollback-agent-loop.sh",
+    "runtime/maintenance.py",
 ]
 
 
@@ -37,6 +40,9 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
     payload[".github/workflows/push-bridge.yml"] = workflow
     payload["push-bridge/bridge.py"] = payload.pop("runtime/bridge.py")
     payload["push-bridge/setup.py"] = payload.pop("runtime/setup.py")
+    payload["push-bridge/agent_loop.py"] = payload.pop("runtime/agent_loop.py")
+    payload["push-bridge/rollback-agent-loop.sh"] = payload.pop("runtime/rollback-agent-loop.sh")
+    payload["push-bridge/maintenance.py"] = payload.pop("runtime/maintenance.py")
     payload["push-bridge/command.json"] = json.dumps({
         "version": 1, "id": "idle", "sequence": 0, "status": "idle",
         "command": "", "timeout_seconds": 300,
