@@ -7,6 +7,9 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+
+from .provision import provision_runtime
 
 
 class InstallerError(RuntimeError):
@@ -64,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     create = sub.add_parser("create-repo", help="create a PUBLIC repository (public only)")
     create.add_argument("--name", required=True, help="new repository name")
     create.add_argument("--description", default="Personal Android PushBridge")
+    provision = sub.add_parser("provision", help="upload the reviewed runtime to an existing PUBLIC repository")
+    provision.add_argument("--repo", required=True, help="customer repository owner/name")
+    provision.add_argument("--source-root", required=True, help="local installer checkout directory")
 
     args = parser.parse_args(argv)
     try:
@@ -80,6 +86,19 @@ def main(argv: list[str] | None = None) -> int:
         user = authenticated_user()
         if args.action == "whoami":
             print("Authenticated GitHub account: @" + str(user["login"]))
+            return 0
+
+        if args.action == "provision":
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo):
+                raise InstallerError("Repository must be owner/name.")
+            metadata = json.loads(_run(["gh", "api", "repos/" + args.repo]))
+            if metadata.get("private") is not False or metadata.get("visibility") != "public":
+                raise InstallerError("Target repository is not confirmed PUBLIC; upload stopped.")
+            source_root = Path(args.source_root).resolve()
+            if not (source_root / "runtime" / "bridge.py").is_file():
+                raise InstallerError("Installer source checkout does not contain the reviewed runtime bundle.")
+            provision_runtime(source_root, args.repo, user)
+            print("Customer runtime uploaded to " + args.repo + " (branch push-bridge).")
             return 0
 
         if args.action == "create-repo":
