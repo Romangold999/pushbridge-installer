@@ -105,7 +105,7 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn("agent_loop.py", setup)
         self.assertIn("pushbridge-agent", setup)
         self.assertIn("rollback-agent-loop", setup)
-        self.assertIn('rm -f "$APP/agent_loop.py" "$BIN"', rollback)
+        self.assertIn('rm -f "$APP/agent_loop.py" "$APP/rollback-agent-loop.sh" "$BIN" "$ROLLBACK_BIN"', rollback)
         self.assertNotIn('rm -rf "$HOME/.config/pushbridge"', rollback)
         self.assertNotIn("kill ", rollback)
 
