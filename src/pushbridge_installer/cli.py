@@ -40,7 +40,7 @@ def require_gh() -> None:
     if not shutil.which("gh"):
         raise InstallerError(
             "GitHub CLI (gh) is missing. In Termux, install dependencies first: "
-            "pkg update && pkg install git python openssh curl gh"
+            "apt update && apt install -y git python openssh curl gh"
         )
 
 
@@ -127,19 +127,25 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "create-repo":
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", args.name or ""):
                 raise InstallerError("Repository name contains unsupported characters.")
-            _run([
-                "gh", "repo", "create", args.name, "--public",
-                "--description", args.description,
-            ], capture=False)
             owner = str(user["login"])
             full_name = owner + "/" + args.name
+            created = True
+            try:
+                _run([
+                    "gh", "repo", "create", args.name, "--public",
+                    "--description", args.description,
+                ], capture=False)
+            except InstallerError:
+                # A previous installer attempt may have created the repo before
+                # a later step failed. Reuse only this user's confirmed public repo.
+                created = False
             raw = _run(["gh", "api", "repos/" + full_name])
             repo = json.loads(raw)
+            if repo.get("owner", {}).get("login", "").lower() != owner.lower():
+                raise InstallerError("Repository owner mismatch; provisioning stopped.")
             if repo.get("private") is not False or repo.get("visibility") != "public":
-                raise InstallerError(
-                    "GitHub did not confirm a public repository. Provisioning stopped."
-                )
-            print("PUBLIC repository created: " + full_name)
+                raise InstallerError("GitHub did not confirm a public repository. Provisioning stopped.")
+            print(("PUBLIC repository created: " if created else "Reusing existing PUBLIC repository: ") + full_name)
             print("URL: " + str(repo.get("html_url", "")))
             return 0
 

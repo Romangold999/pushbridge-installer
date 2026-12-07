@@ -15,9 +15,29 @@ class RuntimePortabilityTests(unittest.TestCase):
         for relative in (
             "runtime/bridge.py",
             "runtime/setup.py",
+            "runtime/agent_loop.py",
+            "runtime/maintenance.py",
         ):
             source = (ROOT / relative).read_text(encoding="utf-8")
             ast.parse(source, filename=relative)
+
+    def test_installer_repairs_termux_packages_before_using_pkg_or_git(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("apt update", source)
+        self.assertNotIn("apt full-upgrade", source)
+        self.assertIn("apt install -y git python openssh curl gh", source)
+        self.assertNotIn("pkg update", source)
+        self.assertNotIn("pkg install", source)
+        self.assertIn("curl --version", source)
+        self.assertIn("git ls-remote https://github.com/Romangold999/pushbridge-installer.git HEAD", source)
+        self.assertLess(source.index("if [[ -e \"$CONFIG\" ]]"), source.index("create-repo"))
+        self.assertIn("SSH-ключи PushBridge без config.json", source)
+
+    def test_readme_documents_broken_curl_bootstrap_recovery(self):
+        source = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("apt update && apt install --reinstall -y curl libcurl openssl", source)
+        self.assertIn("termux-change-repo", source)
+        self.assertIn("broken", source.lower())
 
     def test_workflow_dispatch_is_limited_to_command_file_changes(self):
         source = (ROOT / "runtime/push-bridge.yml").read_text(encoding="utf-8")
@@ -91,6 +111,39 @@ class RuntimePortabilityTests(unittest.TestCase):
             ], "active": None}
             module.savejournal(journal)
             self.assertEqual(len(module.journal()["items"]), 150)
+
+    def test_agent_loop_sidecar_compiles_and_exposes_expected_states(self):
+        source = (ROOT / "runtime/agent_loop.py").read_text(encoding="utf-8")
+        ast.parse(source, filename="runtime/agent_loop.py")
+        for status in ("RUNNING", "WAITING_CHATGPT", "WAITING_APPROVAL", "COMPLETED", "NEED_RECOVERY"):
+            self.assertIn(status, source)
+        self.assertIn("command → result → analysis → next command", source)
+
+    def test_provision_allowlist_contains_all_required_sidecars_and_is_idempotent(self):
+        source = (ROOT / "src/pushbridge_installer/provision.py").read_text(encoding="utf-8")
+        for path in ("runtime/agent_loop.py", "runtime/rollback-agent-loop.sh", "runtime/maintenance.py"):
+            self.assertIn(path, source)
+        self.assertIn("refusing to overwrite it automatically", source)
+
+    def test_agent_loop_installed_separately_and_has_scoped_rollback(self):
+        setup = (ROOT / "runtime/setup.py").read_text(encoding="utf-8")
+        rollback = (ROOT / "runtime/rollback-agent-loop.sh").read_text(encoding="utf-8")
+        self.assertIn("agent_loop.py", setup)
+        self.assertIn("pushbridge-agent", setup)
+        self.assertIn("rollback-agent-loop", setup)
+        self.assertIn("pushbridge-maintenance", setup)
+        self.assertIn('rm -f "$APP/agent_loop.py" "$APP/rollback-agent-loop.sh" "$BIN" "$ROLLBACK_BIN"', rollback)
+        self.assertNotIn('rm -rf "$HOME/.config/pushbridge"', rollback)
+        self.assertNotIn("kill ", rollback)
+
+    def test_maintenance_uninstall_keeps_remote_repo_and_uses_recovery_backup(self):
+        source = (ROOT / "runtime/maintenance.py").read_text(encoding="utf-8")
+        ast.parse(source, filename="runtime/maintenance.py")
+        self.assertIn("pushbridge-uninstall-backups", source)
+        self.assertIn("GitHub repository retained", source)
+        self.assertIn("REMOVE PUSHBRIDGE", source)
+        self.assertIn("def repair(source)", source)
+        self.assertIn("Could not safely extract", source)
 
     def test_installer_prints_supported_lifecycle_commands(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
