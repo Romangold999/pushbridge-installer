@@ -19,6 +19,23 @@ class RuntimePortabilityTests(unittest.TestCase):
             source = (ROOT / relative).read_text(encoding="utf-8")
             ast.parse(source, filename=relative)
 
+    def test_installer_repairs_termux_packages_before_using_pkg_or_git(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("apt update", source)
+        self.assertIn("apt full-upgrade -y", source)
+        self.assertIn("apt install -y git python openssh curl gh", source)
+        self.assertLess(source.index("apt full-upgrade -y"), source.index("git clone"))
+        self.assertNotIn("pkg update", source)
+        self.assertNotIn("pkg install", source)
+        self.assertIn("curl --version", source)
+        self.assertIn("git ls-remote https://github.com/Romangold999/pushbridge-installer.git HEAD", source)
+
+    def test_readme_documents_broken_curl_bootstrap_recovery(self):
+        source = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("apt update && apt full-upgrade -y", source)
+        self.assertIn("termux-change-repo", source)
+        self.assertIn("broken curl", source.lower())
+
     def test_workflow_dispatch_is_limited_to_command_file_changes(self):
         source = (ROOT / "runtime/push-bridge.yml").read_text(encoding="utf-8")
         self.assertIn("paths:", source)
