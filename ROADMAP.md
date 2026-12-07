@@ -7,41 +7,39 @@
 - [x] Define customer isolation and security requirements.
 
 ## Phase 1 — Termux bootstrap and GitHub provisioning
-- [x] Decide that every customer repository is public-only (no private option).
-- [x] Decide to use official GitHub CLI instead of a product-owned GitHub App.
-- [x] Add an initial bootstrap that verifies Termux and installs required packages before invoking `gh`.
-- [x] Implement GitHub CLI Device Flow login and account verification.
-- [x] Implement public-only repository creation and verify visibility after creation.
-- [ ] Test the bootstrap on a clean Termux install and disposable GitHub account.
-- [x] Implement first-pass branch/file provisioning from an explicit allowlist to the customer's public repository.
-- [ ] Test against a disposable GitHub account.
+- [x] Public-only customer repository creation and metadata verification.
+- [x] Official GitHub CLI Device Flow authorization; no dedicated GitHub App.
+- [x] Termux dependency bootstrap installs `gh` before using it.
+- [x] Provision customer runtime from a strict allowlist with secret scanning.
+- [x] CI coverage for CLI, payload isolation, portability and shell syntax.
 
 ## Phase 2 — portable PushBridge runtime
-- [x] Refactor repository/branch identity into per-install local config; daemon uses customer `gh` login instead of a stored PAT.
-- [ ] Remove dependency on the old Termux bridge config and PAT.
-- [ ] Strengthen command schema validation and replay protection.
-- [ ] Pin workflow actions to immutable commit SHAs.
-- [ ] Ensure public command/result files never contain secrets or personal data.
-- [x] Implement explicit allowlist payload builder; never recursively copy maintainer runtime/home state.
-- [x] Add secret-pattern scanning and reject symlink/runtime/credential paths before staging.
-- [ ] Wire the validated payload builder into customer repository upload.
-- [ ] Add secret scanning of the exact staged payload and fail closed on findings.
-- [ ] Generate fresh per-customer SSH keys, device identity, tunnel registration, config and journal.
-- [ ] Verify a second clean customer install cannot access or inherit the first customer's state.
+- [x] Customer-specific repository and branch config; no maintainer repository constants.
+- [x] Customer's own `gh` login; no legacy PAT/config lookup.
+- [x] OIDC issuer, audience, signature, repository, ref, subject, event and time validation.
+- [x] Persistent OIDC token replay journal and persistent command ID/sequence journal.
+- [x] Exact pushed commit SHA used to retrieve the command.
+- [x] Per-customer Ed25519 key, device identity, local config and runtime directory.
+- [x] Pinned tunnl.gg host key fingerprint checked using a temporary key file.
+- [x] Launcher installed into Termux PATH with register/start/stop/status/logs commands.
 
 ## Phase 3 — tunnel onboarding
-- [ ] Implement SSH key generation and restrictive permissions.
-- [ ] Verify tunnl.gg host fingerprint from a trusted source.
-- [ ] Implement separate provider registration and user confirmation.
-- [ ] Persist tunnel URL locally and safely update the customer's workflow.
+- [x] Separate provider registration step using the customer's own SSH key.
+- [x] Reconnecting stable tunnl.gg tunnel and health endpoint.
+- [x] Daemon stores the tunnel URL locally and updates the customer workflow using the current file SHA.
+- [ ] Verify registration and tunnel behavior on a disposable device.
 
-## Phase 4 — lifecycle commands
-- [ ] Add idempotent install/update/status/start/stop/logs commands.
-- [ ] Handle Android background restrictions and optional companion apps.
-- [ ] Provide recovery and uninstall paths.
+## Phase 4 — lifecycle and recovery
+- [x] Start, stop, status and logs commands.
+- [x] Daemon handles termination and closes its tunnel child.
+- [x] Interrupted commands are recorded and are not automatically rerun after restart.
+- [ ] Validate Android background/battery behavior and recovery on a disposable device.
 
 ## Phase 5 — validation and release
-- [ ] Complete the full test plan on a separate device/account.
+- [x] Document public-repository privacy implications and runtime limitations.
+- [x] Add repository CI and static/unit test coverage.
+- [ ] Complete clean-install end-to-end test on a separate Android device and disposable GitHub account.
 - [ ] Audit repository history and release artifacts for secrets.
-- [ ] Document public-repository privacy implications and limitations.
-- [ ] Tag a tested release and publish the install command.
+- [ ] Tag a tested release and announce the install command.
+
+Implementation work is complete for the current code milestone. Device validation is deliberately deferred; do not describe the installer as production-validated until those release gates pass.
