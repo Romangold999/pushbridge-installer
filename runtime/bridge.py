@@ -6,9 +6,9 @@ from files and no maintainer repository or tunnel identity is embedded.
 #!/usr/bin/env python3
 import base64,hashlib,hmac,http.server,json,os,re,signal,subprocess,threading,time,urllib.error,urllib.parse,urllib.request,sys,shutil
 from datetime import datetime,timezone
-ROOT=os.path.expanduser("~/.config/termux-push-bridge"); CONFIG=ROOT+"/config.json"; JOURNAL=ROOT+"/journal.json"; LOG=ROOT+"/bridge.log"
+ROOT=os.path.expanduser("~/.config/pushbridge"); CONFIG=ROOT+"/config.json"; JOURNAL=ROOT+"/journal.json"; LOG=ROOT+"/bridge.log"
 REPO=""; BRANCH="push-bridge"; CMD="push-bridge/command.json"; RESULT="push-bridge/result.json"; WORKFLOW=".github/workflows/push-bridge.yml"; PORT=18766
-stop=threading.Event(); busy=threading.Lock(); cfg={}; cfg={}; tunnel_proc=None
+stop=threading.Event(); busy=threading.Lock(); cfg={}; tunnel_proc=None
 def log(s):
  line="["+datetime.now(timezone.utc).isoformat()+"] "+str(s); print(line,flush=True)
  try:
