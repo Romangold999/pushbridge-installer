@@ -31,8 +31,8 @@ No public release should be marked ready until critical tests pass on a disposab
 
 ## D. Tunnel registration
 
-- [ ] Generate a unique Ed25519 key pair.
-- [ ] Reject an unexpected server host key.
+- [x] Generate a unique Ed25519 key pair.
+- [x] Reject an unexpected server host key fingerprint during local initialization.
 - [ ] Complete provider registration using the customer's own key.
 - [ ] Capture and validate the customer's HTTPS tunnel URL.
 - [ ] Update workflow URL using the current file SHA.
@@ -40,7 +40,7 @@ No public release should be marked ready until critical tests pass on a disposab
 
 ## E. Daemon and end-to-end dispatch
 
-- [ ] Daemon uses configured repository/branch, not developer constants.
+- [x] Daemon uses configured repository/branch, not developer constants.
 - [ ] Listener binds only to loopback.
 - [ ] OIDC issuer, audience, signature, repository, ref, event and time claims are validated.
 - [ ] Replay and duplicate command protection survives daemon restart.
