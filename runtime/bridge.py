@@ -224,7 +224,7 @@ def set_workflow_url(url):
  try:
   if not url.startswith("https://") or not url.endswith(".tunnl.gg"):
    raise ValueError("Tunnel URL is not a valid HTTPS tunnl.gg address.")
-  putfile("push-bridge/tunnel-url.txt",url.rstrip("/")+"\\n","Configure customer tunnel URL")
+  putfile("push-bridge/tunnel-url.txt",url.rstrip("/")+"\n","Configure customer tunnel URL")
   log("Customer tunnel URL written to push-bridge/tunnel-url.txt.")
  except Exception as e:log("Tunnel URL update failed: "+str(e)[:700])
 def tunnel_loop():
