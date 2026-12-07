@@ -1,0 +1,70 @@
+"""Create a customer repository from a reviewed, secret-scanned runtime allowlist."""
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+from .payload import build_payload
+
+
+RUNTIME_ALLOWLIST = [
+    "runtime/bridge.py",
+    "runtime/setup.py",
+    "runtime/push-bridge.yml",
+]
+
+
+class ProvisionError(RuntimeError):
+    pass
+
+
+def _git(args: list[str], cwd: Path) -> None:
+    result = subprocess.run(["git", *args], cwd=cwd, text=True, capture_output=True)
+    if result.returncode:
+        detail = (result.stderr or result.stdout or "git command failed")[-1200:]
+        raise ProvisionError(detail)
+
+
+def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
+    """Stage only reviewed runtime files and push a new customer branch."""
+    if not user.get("login") or not user.get("id"):
+        raise ProvisionError("Authenticated GitHub account identity is missing.")
+    payload = build_payload(source_root, RUNTIME_ALLOWLIST)
+
+    workflow = payload.pop("runtime/push-bridge.yml")
+    payload[".github/workflows/push-bridge.yml"] = workflow
+    payload["push-bridge/bridge.py"] = payload.pop("runtime/bridge.py")
+    payload["push-bridge/setup.py"] = payload.pop("runtime/setup.py")
+    payload["push-bridge/command.json"] = json.dumps({
+        "version": 1, "id": "idle", "sequence": 0, "status": "idle",
+        "command": "", "timeout_seconds": 300,
+    }, indent=2)
+    payload["push-bridge/result.json"] = json.dumps({
+        "version": 1, "status": "idle", "message": "No command has run yet.",
+    }, indent=2)
+    payload["push-bridge/tunnel-url.txt"] = "https://PENDING-TUNNEL-URL\n"
+    payload["README.md"] = (
+        "# Personal PushBridge\n\n"
+        "Customer-specific event-driven Android Termux bridge.\n\n"
+        "This repository is public. Never commit tokens, passwords, private keys, "
+        "tunnel credentials or personal data. Commands and results are visible to "
+        "repository readers. Shell commands run with Termux app-user permissions; "
+        "there is no shell sandbox.\n"
+    )
+
+    with tempfile.TemporaryDirectory(prefix="pushbridge-customer-") as temp:
+        work = Path(temp)
+        for relative, content in payload.items():
+            target = work / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        _git(["init", "-b", "push-bridge"], work)
+        _git(["config", "user.name", "PushBridge Installer"], work)
+        _git(["config", "user.email", f'{user["id"]}+{user["login"]}@users.noreply.github.com'], work)
+        _git(["add", "--all"], work)
+        _git(["commit", "-m", "Install customer-specific PushBridge runtime"], work)
+        _git(["remote", "add", "origin", f"https://github.com/{repo}.git"], work)
+        subprocess.run(["gh", "auth", "setup-git"], check=True, capture_output=True, text=True)
+        _git(["push", "--set-upstream", "origin", "push-bridge"], work)
