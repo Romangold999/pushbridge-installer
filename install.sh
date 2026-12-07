@@ -40,6 +40,9 @@ if [[ -e "$CONFIG" ]]; then
   say "Существующий PushBridge проверен/восстановлен. Репозиторий, SSH-ключ и tunnel identity сохранены."
   exit 0
 fi
+if [[ -e "$HOME/.ssh/pushbridge_ed25519" || -e "$HOME/.ssh/pushbridge_ed25519.pub" ]]; then
+  fail "Найдены SSH-ключи PushBridge без config.json. Установщик не будет создавать новый репозиторий или удалять ключи; сначала проверь резервные копии/состояние."
+fi
 printf '\nИмя нового публичного репозитория [pushbridge]: '
 read -r REPO_NAME
 REPO_NAME="${REPO_NAME:-pushbridge}"
