@@ -170,8 +170,7 @@ with open(t,"w",encoding="utf-8") as f: json.dump(d,f,indent=2)
 os.chmod(t,0o600)
 os.replace(t,p)
 PY
-    echo "Ключ зарегистрирован. Запускаю постоянный адрес..."
-    "$0" start
+    echo "Ключ зарегистрирован. Теперь запусти PushBridge командой start."
     ;;
   start)
     MODE="$(python - "$ROOT/config.json" <<'PY'
