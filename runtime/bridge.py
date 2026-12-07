@@ -6,7 +6,7 @@ from files and no maintainer repository or tunnel identity is embedded.
 #!/usr/bin/env python3
 import base64,hashlib,hmac,http.server,json,os,re,signal,subprocess,threading,time,urllib.error,urllib.parse,urllib.request,sys,shutil
 from datetime import datetime,timezone
-ROOT=os.path.expanduser("~/.config/pushbridge"); CONFIG=ROOT+"/config.json"; JOURNAL=ROOT+"/journal.json"; LOG=ROOT+"/bridge.log"
+ROOT=os.path.expanduser("~/.config/pushbridge"); CONFIG=ROOT+"/config.json"; JOURNAL=ROOT+"/journal.json"; OIDC_JTI=ROOT+"/oidc-jti.json"; LOG=ROOT+"/bridge.log"
 REPO=""; BRANCH="push-bridge"; CMD="push-bridge/command.json"; RESULT="push-bridge/result.json"; WORKFLOW=".github/workflows/push-bridge.yml"; PORT=18766
 stop=threading.Event(); busy=threading.Lock(); cfg={}; tunnel_proc=None
 def log(s):
@@ -75,6 +75,7 @@ OIDC_ISSUER="https://token.actions.githubusercontent.com"
 OIDC_AUDIENCE="termux-push-bridge"
 _jwks_cache={"at":0,"keys":{}}
 _seen_jti={}
+_jti_lock=threading.Lock()
 def b64u(s):
  return base64.urlsafe_b64decode(s+"="*((4-len(s)%4)%4))
 def verify_oidc(raw_token):
@@ -90,14 +91,16 @@ def verify_oidc(raw_token):
   if claims.get("iss")!=OIDC_ISSUER:return reject("issuer mismatch")
   aud=claims.get("aud")
   if OIDC_AUDIENCE not in (aud if isinstance(aud,list) else [aud]):return reject("audience mismatch: "+repr(aud))
-  if int(claims.get("exp",0))<now or int(claims.get("iat",now+999))>now+60:return reject("token time invalid")
-  if int(claims.get("nbf",0))>now+30:return reject("token not yet valid")
+  exp=int(claims.get("exp",0));iat=int(claims.get("iat",0));nbf=int(claims.get("nbf",0))
+  if exp<now or iat>now+60 or iat<now-600 or exp<=iat or exp-iat>600:return reject("token time invalid")
+  if nbf>now+30:return reject("token not yet valid")
   if claims.get("repository")!=REPO:return reject("repository mismatch: "+repr(claims.get("repository")))
-  if claims.get("ref")!="refs/heads/"+BRANCH:return reject("ref mismatch: "+repr(claims.get("ref")))
+  expected_ref="refs/heads/"+BRANCH
+  if claims.get("ref")!=expected_ref:return reject("ref mismatch: "+repr(claims.get("ref")))
+  if claims.get("sub")!="repo:"+REPO+":ref:"+expected_ref:return reject("subject mismatch")
   if claims.get("event_name")!="push":return reject("event mismatch: "+repr(claims.get("event_name")))
   jti=claims.get("jti")
-  if not isinstance(jti,str) or not jti:return reject("missing jti")
-  if jti in _seen_jti:return reject("replayed jti")
+  if not isinstance(jti,str) or not jti or len(jti)>200:return reject("missing or invalid jti")
   if now-_jwks_cache["at"]>3600:
    with urllib.request.urlopen(OIDC_ISSUER+"/.well-known/jwks",timeout=15) as r:
     data=json.loads(r.read().decode())
@@ -112,9 +115,13 @@ def verify_oidc(raw_token):
   prefix=bytes.fromhex("3031300d060960864801650304020105000420")
   expected=b"\x00\x01"+b"\xff"*(k-len(prefix)-len(digest)-3)+b"\x00"+prefix+digest
   if not hmac.compare_digest(decoded,expected):return reject("RSA signature mismatch")
-  _seen_jti[jti]=int(claims.get("exp",now+300))
-  for key,expiry in list(_seen_jti.items()):
-   if expiry<now:del _seen_jti[key]
+  with _jti_lock:
+   persisted=readj(OIDC_JTI,{})
+   if jti in persisted:return reject("replayed jti (persistent)")
+   persisted={key:value for key,value in persisted.items() if isinstance(value,int) and value>=now}
+   persisted[jti]=exp
+   writej(OIDC_JTI,persisted)
+   _seen_jti.update(persisted)
   log("OIDC accepted for "+REPO+" "+BRANCH)
   return True
  except Exception as ex:
