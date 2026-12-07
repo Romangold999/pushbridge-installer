@@ -60,6 +60,10 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
         "there is no shell sandbox.\n"
     )
 
+    # Scan the final, exact set of files after generated files and path rewrites.
+    for staged_path, staged_content in payload.items():
+        scan_text(staged_path, staged_content)
+
     # Never overwrite an existing customer branch. If a prior attempt completed
     # provisioning, verify its expected files and make the operation idempotent.
     existing = subprocess.run(
@@ -85,10 +89,6 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
         return
     if "Not Found" not in (existing.stderr + existing.stdout):
         raise ProvisionError("Could not verify whether customer branch push-bridge exists.")
-
-    # Scan the final, exact set of files after generated files and path rewrites.
-    for staged_path, staged_content in payload.items():
-        scan_text(staged_path, staged_content)
 
     with tempfile.TemporaryDirectory(prefix="pushbridge-customer-") as temp:
         work = Path(temp)
