@@ -9,7 +9,7 @@ PushBridge Installer is under active development. It is not yet a security-audit
 - Never commit GitHub access tokens, refresh tokens, App private keys, SSH private keys, tunnl.gg credentials, passwords, cookies or personal data.
 - Never ask a customer to paste a token into ChatGPT, an issue, a log or a repository file.
 - A GitHub App Client ID is public configuration; an App private key is not.
-- Customer GitHub credentials must remain local to that customer's device and use restrictive file permissions.
+- Customer GitHub credentials must remain local to that customer's device and use restrictive file permissions (directory mode 0700, token file mode 0600). The current prototype stores tokens as local JSON; file permissions are not encryption. A future Android-native integration may use Android Keystore, but Termux shell storage must not be described as encrypted.
 - Do not reuse the maintainer's authenticated GitHub CLI session or PushBridge credentials for customers.
 - Do not print credentials in terminal output, logs, workflow output or error messages.
 - Do not include secrets in command/result JSON. GitHub command/result files are not end-to-end encrypted.
