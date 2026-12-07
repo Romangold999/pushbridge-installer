@@ -31,9 +31,18 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-inst
 
 See:
 - [Installer design](docs/INSTALLER_DESIGN.md)
+- [GitHub App setup checklist](docs/GITHUB_APP_SETUP.md)
+- [Reference implementation audit](docs/REFERENCE_AUDIT.md)
 - [Security model](SECURITY.md)
 - [Test plan](docs/TEST_PLAN.md)
 - [Development roadmap](ROADMAP.md)
+
+## Code started
+
+- `src/pushbridge_installer/github_auth.py` — GitHub App Device Flow, refresh-token handling and local token storage.
+- `src/pushbridge_installer/github_api.py` — minimal GitHub REST client for account verification, private repository creation, branch creation and file uploads.
+- `tests/` — standard-library unit tests.
+- `.github/workflows/tests.yml` — CI test workflow.
 
 The target runtime preserves the event-driven model: GitHub Actions + GitHub OIDC + tunnl.gg reverse SSH tunnel + local Termux daemon. No polling loop is planned.
 
@@ -43,6 +52,8 @@ The target runtime preserves the event-driven model: GitHub Actions + GitHub OID
 - [x] Existing PushBridge architecture and implementation inspected.
 - [x] Critical legacy dependency identified: the old setup script reads a token from the old bridge config.
 - [x] New installer architecture and security requirements documented.
+- [x] Initial GitHub Device Flow and REST API client modules added.
+- [x] Unit tests and GitHub Actions CI workflow added.
 - [ ] Register/configure the dedicated GitHub App and enable Device Flow.
 - [ ] Implement a customer-safe GitHub authorization and repository provisioning flow.
 - [ ] Refactor the daemon so repository/branch are per-installation configuration, not hardcoded developer values.
