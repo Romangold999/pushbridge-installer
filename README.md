@@ -13,7 +13,7 @@ One-command provisioning for a personal PushBridge on Android Termux.
 - Package installation uses `apt` directly, so a first-run install does not depend on a previously selected `pkg` mirror.
 - The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
 - GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
-- Every customer receives their own GitHub login, SSH key pair, tunnel registration, device identity and local runtime state. No maintainer/customer credentials or keys are copied or reused.
+- Every customer receives their own GitHub login, SSH key pair, device identity and local runtime state. tunnl.gg uses its anonymous random-URL mode, so no account, key registration or browser/email confirmation is required. No maintainer/customer credentials or keys are copied or reused.
 - Customer repositories are populated from a reviewed source-file allowlist, never by copying a developer working tree wholesale; secret scanning runs before upload.
 
 ## One-command entry point
@@ -24,7 +24,7 @@ Run inside Android Termux:
 bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-installer/main/install.sh)
 ```
 
-The installer updates package indexes (it does not run a full system upgrade on every rerun), installs dependencies, verifies GitHub HTTPS, and checks whether this Termux already has a PushBridge identity. Existing installations are repaired in place without creating another GitHub repository or replacing SSH keys. A fresh device is authorized through GitHub CLI Device Flow, receives one **public** customer repository, and gets its own device identity.
+The installer updates package indexes (it does not run a full system upgrade on every rerun), installs dependencies, verifies GitHub HTTPS, and checks whether this Termux already has a PushBridge identity. Existing installations are repaired in place without creating another GitHub repository or replacing SSH keys. A fresh device is authorized through GitHub CLI Device Flow, receives one **public** customer repository, gets its own device identity, and automatically starts the daemon plus an anonymous tunnl.gg tunnel. The installer waits for the tunnel URL and publishes it to the customer repository.
 
 The installer does not run `pkg update` or `pkg upgrade` before repairing the package set. This is intentional: Termux's `pkg` wrapper uses curl for mirror checks and can fail precisely when curl/libcurl/OpenSSL are out of sync.
 
@@ -48,8 +48,8 @@ If `apt update` reports an unavailable repository, run `termux-change-repo` and 
 6. Create and verify a **public** customer repository.
 7. Upload only reviewed runtime files and the OIDC workflow.
 8. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
-9. Run `pushbridge register` and finish tunnl.gg's browser/email confirmation.
-10. Run `pushbridge start`; the daemon publishes the resulting tunnel URL into the customer's workflow configuration.
+9. Automatically start the daemon and connect to tunnl.gg using an anonymous random URL (no registration or account).
+10. The daemon publishes the current tunnel URL into `push-bridge/tunnel-url.txt`; if the tunnel reconnects with a new URL, it updates the file again.
 
 ## Automatic checks, repair and removal
 
@@ -79,10 +79,11 @@ Commands:
 
 ## Lifecycle commands
 
-- `pushbridge register` — register the device's SSH public key with tunnl.gg.
-- `pushbridge start` — start the local listener and reconnecting reverse tunnel.
+- `pushbridge start` — start the local listener and reconnecting reverse tunnel (also started automatically by the installer).
 - `pushbridge status` — show process state, repository and tunnel URL.
 - `pushbridge logs` — show recent daemon logs.
+
+The anonymous tunnl.gg URL changes whenever a new SSH session is created, including after the service's free-session lifetime ends. PushBridge automatically republishes the new URL to the customer repository. Free tunnels have a two-hour idle timeout and a 24-hour maximum session duration; the daemon reconnects automatically.
 - `pushbridge stop` — stop the daemon and release the optional Termux wake lock.
 
 ## Architecture and security
