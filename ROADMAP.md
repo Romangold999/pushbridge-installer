@@ -7,11 +7,12 @@
 - [x] Document the target customer provisioning flow and security boundary.
 
 ## Phase 1 — GitHub authorization and repository provisioning
-- [ ] Register/configure a dedicated GitHub App.
-- [ ] Enable Device Flow.
-- [ ] Confirm minimum permissions with official docs and a disposable account.
-- [ ] Implement token exchange, refresh, revocation and secure local storage.
-- [ ] Create a private per-customer repository and provision its initial files.
+- [x] Implement the initial GitHub App Device Flow client, token refresh handling and local token-store prototype.
+- [x] Implement a minimal GitHub REST client for account verification, private repository creation, branch creation and file uploads.
+- [x] Add an initial CLI prototype and automated unit tests.
+- [ ] Register/configure a dedicated GitHub App and enable Device Flow.
+- [ ] Validate the Device Flow and exact permissions with a disposable account.
+- [ ] Complete idempotent customer repository provisioning and upload the bridge template.
 
 ## Phase 2 — portable PushBridge runtime
 - [ ] Refactor repository, branch and endpoint settings into validated per-install config.
