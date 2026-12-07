@@ -52,5 +52,20 @@ say "Создаю публичный репозиторий. Его содерж
 python -m pushbridge_installer.cli create-repo --name "$REPO_NAME" ||
   fail "Создание публичного репозитория не удалось."
 
-say "Этап подготовки Termux и создания публичного репозитория завершён."
-say "Это пока не полная установка PushBridge: развёртывание daemon, OIDC и туннеля будет добавлено после отдельного тестирования."
+OWNER="$(gh api user --jq .login)"
+FULL_REPO="$OWNER/$REPO_NAME"
+
+say "Проверяю и загружаю только разрешённые runtime-файлы..."
+python -m pushbridge_installer.cli provision --repo "$FULL_REPO" --source-root "$WORK_DIR/repo" ||
+  fail "Проверка безопасности или загрузка runtime завершилась ошибкой."
+
+say "Создаю отдельную локальную идентичность устройства и SSH-ключ..."
+python "$WORK_DIR/repo/runtime/setup.py" --repo "$FULL_REPO" ||
+  fail "Локальная инициализация устройства не завершилась."
+
+say "Код загружен в публичный репозиторий: https://github.com/$FULL_REPO"
+say "Следующий отдельный шаг — регистрация нового SSH-ключа на tunnl.gg:"
+printf 'ssh -tt -i "$HOME/.ssh/pushbridge_ed25519" -o IdentitiesOnly=yes -o UserKnownHostsFile="$HOME/.config/pushbridge/known_hosts" -o StrictHostKeyChecking=yes link@proxy.tunnl.gg\\n'
+say "После регистрации запусти daemon командой:"
+printf 'mkdir -p "$HOME/.config/pushbridge" && nohup python "$HOME/.local/share/pushbridge/bridge.py" >> "$HOME/.config/pushbridge/bridge.log" 2>&1 </dev/null &\\n'
+say "Полная сквозная проверка OIDC и туннеля ещё должна пройти на отдельном тестовом устройстве."
