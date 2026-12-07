@@ -81,6 +81,13 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
     temporary.write_text(json.dumps(config, indent=2), encoding="utf-8")
     os.chmod(temporary, 0o600)
     temporary.replace(CONFIG)
+
+    daemon_source = Path(__file__).with_name("bridge.py")
+    if not daemon_source.is_file():
+        raise RuntimeError("Portable daemon file is missing beside setup.py.")
+    daemon_target = APP / "bridge.py"
+    daemon_target.write_text(daemon_source.read_text(encoding="utf-8"), encoding="utf-8")
+    os.chmod(daemon_target, 0o700)
     return config
 
 
