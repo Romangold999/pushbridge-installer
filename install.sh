@@ -1,7 +1,17 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 start_pushbridge() {
-  local existing_url log_bytes
+  local existing_url log_bytes tunnel_mode
+  tunnel_mode="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
+import json,sys
+try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_mode","pending_registration"))
+except Exception: print("pending_registration")
+PY
+)"
+  if [[ "$tunnel_mode" != "stable" ]]; then
+    say "Одноразово регистрирую SSH-ключ tunnl.gg для постоянного адреса..."
+    pushbridge register || fail "Регистрация постоянного адреса не завершена. Повтори: pushbridge register"
+  fi
   existing_url="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
 import json,sys
 try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
@@ -99,7 +109,7 @@ say "Проверяю новую установку..."
 python "$WORK_DIR/repo/runtime/maintenance.py" check || fail "Проверка новой установки не пройдена. Данные и ключи сохранены для безопасного восстановления."
 start_pushbridge
 say "Установка завершена: https://github.com/$FULL_REPO"
-say "Туннель подключается автоматически; регистрация tunnl.gg не требуется."
+say "Туннель использует постоянный адрес, привязанный к SSH-ключу устройства. Регистрация ключа выполнена один раз."
 say "Проверка и обслуживание:"
 printf '  pushbridge status\n  pushbridge logs\n  pushbridge stop\n  pushbridge-maintenance check\n  pushbridge-maintenance repair --source <папка-runtime>\n  pushbridge-maintenance uninstall\n'
 say "Удаление по умолчанию сохраняет локальную резервную копию и НЕ удаляет GitHub-репозиторий."
