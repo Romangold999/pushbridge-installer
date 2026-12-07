@@ -60,6 +60,32 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
         "there is no shell sandbox.\n"
     )
 
+    # Never overwrite an existing customer branch. If a prior attempt completed
+    # provisioning, verify its expected files and make the operation idempotent.
+    existing = subprocess.run(
+        ["gh", "api", f"repos/{repo}/branches/push-bridge"],
+        text=True, capture_output=True,
+    )
+    if existing.returncode == 0:
+        expected = (
+            "push-bridge/bridge.py", "push-bridge/setup.py",
+            "push-bridge/agent_loop.py", "push-bridge/maintenance.py",
+            ".github/workflows/push-bridge.yml",
+        )
+        for path in expected:
+            check = subprocess.run(
+                ["gh", "api", f"repos/{repo}/contents/{path}?ref=push-bridge"],
+                text=True, capture_output=True,
+            )
+            if check.returncode:
+                raise ProvisionError(
+                    "Customer branch push-bridge already exists but is incomplete; "
+                    "refusing to overwrite it automatically."
+                )
+        return
+    if "Not Found" not in (existing.stderr + existing.stdout):
+        raise ProvisionError("Could not verify whether customer branch push-bridge exists.")
+
     # Scan the final, exact set of files after generated files and path rewrites.
     for staged_path, staged_content in payload.items():
         scan_text(staged_path, staged_content)
