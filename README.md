@@ -41,6 +41,7 @@ See:
 
 - `src/pushbridge_installer/github_auth.py` — GitHub App Device Flow, refresh-token handling and local token storage.
 - `src/pushbridge_installer/github_api.py` — minimal GitHub REST client for account verification, private repository creation, branch creation and file uploads.
+- `src/pushbridge_installer/cli.py` — prototype commands for Device Flow authorization, account verification and private repository creation.
 - `tests/` — standard-library unit tests.
 - `.github/workflows/tests.yml` — CI test workflow.
 
