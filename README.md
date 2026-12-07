@@ -25,7 +25,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-inst
 
 The installer prepares Termux, installs `gh`, signs the customer into GitHub using Device Flow, creates a **public** customer repository, provisions the runtime, creates a fresh device identity and installs the `pushbridge` lifecycle command.
 
-The customer must still complete tunnl.gg's interactive SSH-key registration. This provider confirmation cannot safely be automated away.
+The installer also requests GitHub's additional `workflow` OAuth scope so it can add the Actions workflow to the customer's repository. The customer must still complete tunnl.gg's interactive SSH-key registration. This provider confirmation cannot safely be automated away.
 
 ## Customer flow
 
