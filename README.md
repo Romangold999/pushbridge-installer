@@ -5,63 +5,62 @@ One-command provisioning for a personal PushBridge on Android Termux.
 **Repository:** [Romangold999/pushbridge-installer](https://github.com/Romangold999/pushbridge-installer)  
 **Status:** early development — not ready for public installation yet.
 
-## Goal
+## Non-negotiable design decisions
 
-Help an Android user set up their own isolated PushBridge environment:
-- prepare Termux and verify the device/runtime;
-- authorize the user's own GitHub account through a dedicated GitHub App Device Flow;
-- create a personal repository and upload the event-driven bridge files;
-- register a separate SSH key with tunnl.gg and establish the reverse tunnel;
-- configure GitHub Actions OIDC dispatch and verify an end-to-end command;
-- provide safe status, logs, update and recovery commands.
-
-The installer must never reuse the developer's GitHub token, private key, repository, tunnel identity or configuration.
+- Every customer's PushBridge repository is **public**. Private repositories are not an option in the installer.
+- Public repository content is visible to everyone. No tokens, passwords, private keys, tunnel credentials or personal data may ever be committed.
+- Termux dependencies are installed before any GitHub command is invoked.
+- The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
+- GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
+- The installer must never reuse the maintainer's GitHub session, repository, SSH key, tunnel URL or configuration.
 
 ## Planned one-command entry point
 
-Once the installer is implemented and independently tested, the intended command is:
+Once the full installer is implemented and independently tested:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/Romangold999/pushbridge-installer/main/install.sh)
 ```
 
-**Do not run this command yet.** The script and customer onboarding flow are not complete.
+**Do not run this command yet.** The current bootstrap is an in-development provisioning stage, not a complete PushBridge installation.
+
+## Customer flow
+
+1. Verify Android/Termux and architecture.
+2. Install missing Termux packages (including GitHub CLI) using `pkg`.
+3. Start GitHub CLI Device Flow login.
+4. Verify the signed-in GitHub account.
+5. Create a **public** customer repository.
+6. Upload the reviewed event-driven bridge source and workflow.
+7. Register a separate per-device SSH key with tunnl.gg.
+8. Configure OIDC dispatch and verify an end-to-end command.
 
 ## Architecture
 
 See:
 - [Installer design](docs/INSTALLER_DESIGN.md)
-- [GitHub App setup checklist](docs/GITHUB_APP_SETUP.md)
 - [Reference implementation audit](docs/REFERENCE_AUDIT.md)
 - [Security model](SECURITY.md)
 - [Test plan](docs/TEST_PLAN.md)
 - [Development roadmap](ROADMAP.md)
 
-## Code started
-
-- `src/pushbridge_installer/github_auth.py` — GitHub App Device Flow, refresh-token handling and local token storage.
-- `src/pushbridge_installer/github_api.py` — minimal GitHub REST client for account verification, private repository creation, branch creation and file uploads.
-- `src/pushbridge_installer/cli.py` — prototype commands for Device Flow authorization, account verification and private repository creation.
-- `tests/` — standard-library unit tests.
-- `.github/workflows/tests.yml` — CI test workflow.
-
 The target runtime preserves the event-driven model: GitHub Actions + GitHub OIDC + tunnl.gg reverse SSH tunnel + local Termux daemon. No polling loop is planned.
 
 ## Current development state
 
-- [x] Dedicated public installer repository created.
-- [x] Existing PushBridge architecture and implementation inspected.
-- [x] Critical legacy dependency identified: the old setup script reads a token from the old bridge config.
-- [x] New installer architecture and security requirements documented.
-- [x] Initial GitHub Device Flow and REST API client modules added.
-- [x] Unit tests and GitHub Actions CI workflow added.
-- [ ] Register/configure the dedicated GitHub App and enable Device Flow.
-- [ ] Implement a customer-safe GitHub authorization and repository provisioning flow.
-- [ ] Refactor the daemon so repository/branch are per-installation configuration, not hardcoded developer values.
-- [ ] Implement tunnl.gg registration and tunnel URL configuration.
-- [ ] Add automated tests and independent-device validation.
-- [ ] Publish a release only after security and end-to-end checks pass.
+- [x] Separate public installer repository created.
+- [x] Existing event-driven PushBridge architecture audited.
+- [x] Initial GitHub App prototype and tests created (retained temporarily as historical code; not used by the new flow).
+- [x] Architecture decision changed to GitHub CLI; no dedicated GitHub App.
+- [x] Customer repository visibility fixed as public-only in the design.
+- [x] Termux dependency bootstrap designed to install `gh` before using it.
+- [ ] Replace the prototype authorization/provisioning code with the GitHub CLI implementation.
+- [ ] Implement and test the Termux bootstrap script.
+- [ ] Refactor the daemon for per-customer repository/branch configuration.
+- [ ] Implement safe public-repository file provisioning.
+- [ ] Implement tunnl.gg registration and OIDC end-to-end validation.
+- [ ] Validate on a disposable GitHub account and separate Android device.
 
 ## Important
 
-This project is not yet a supported installer release. It must not be marketed as ready, and no customer's phone should be used as a test environment until the installer has passed the test plan.
+This project is not yet a supported installer release. Do not market it as ready or ask customers to run it until the complete clean-install test passes.
