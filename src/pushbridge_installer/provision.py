@@ -30,6 +30,26 @@ def _git(args: list[str], cwd: Path) -> None:
         raise ProvisionError(detail)
 
 
+def _customer_branch_exists(repo: str) -> bool:
+    """Return whether push-bridge exists; recognize a genuinely empty new repo."""
+    result = subprocess.run(
+        ["gh", "api", f"repos/{repo}/branches/push-bridge"],
+        text=True, capture_output=True,
+    )
+    if result.returncode == 0:
+        return True
+
+    detail = (result.stderr or "") + "\n" + (result.stdout or "")
+    lowered = detail.lower()
+    # GitHub returns HTTP 409 for branch lookups in repositories with no commits.
+    if "http 409" in lowered and "git repository is empty" in lowered:
+        return False
+    # A missing branch in a repository that already has commits is a normal first install.
+    if "http 404" in lowered and ("not found" in lowered or "branch" in lowered):
+        return False
+    raise ProvisionError("Could not verify whether customer branch push-bridge exists: " + detail[-500:])
+
+
 def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
     """Stage only reviewed runtime files and push a new customer branch."""
     if not user.get("login") or not user.get("id"):
@@ -66,11 +86,7 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
 
     # Never overwrite an existing customer branch. If a prior attempt completed
     # provisioning, verify its expected files and make the operation idempotent.
-    existing = subprocess.run(
-        ["gh", "api", f"repos/{repo}/branches/push-bridge"],
-        text=True, capture_output=True,
-    )
-    if existing.returncode == 0:
+    if _customer_branch_exists(repo):
         expected = (
             "push-bridge/bridge.py", "push-bridge/setup.py",
             "push-bridge/agent_loop.py", "push-bridge/maintenance.py",
@@ -87,8 +103,6 @@ def provision_runtime(source_root: str | Path, repo: str, user: dict) -> None:
                     "refusing to overwrite it automatically."
                 )
         return
-    if "Not Found" not in (existing.stderr + existing.stdout):
-        raise ProvisionError("Could not verify whether customer branch push-bridge exists.")
 
     with tempfile.TemporaryDirectory(prefix="pushbridge-customer-") as temp:
         work = Path(temp)
