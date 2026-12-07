@@ -4,7 +4,7 @@
 
 ## 1. Product boundary
 
-Each customer gets an independent PushBridge instance. Never reuse the maintainer's GitHub session, repository, SSH key, tunnel URL, local config or journal.
+Each customer gets a cryptographically and operationally independent PushBridge instance. Never reuse the maintainer's or another customer's GitHub session, repository, OAuth credentials, SSH key pair, tunnel URL, local config, command journal, replay cache, device identity or provider registration.
 
 The existing event-driven implementation in `Romangold999/termux-bridge`, branch `push-bridge`, is a read-only protocol reference.
 
@@ -26,7 +26,7 @@ The existing event-driven implementation in `Romangold999/termux-bridge`, branch
 7. CLI creates the customer's repository with `gh repo create NAME --public` (never `--private`), then reads repository metadata and verifies public visibility.
 8. Installer creates the dedicated branch and uploads the reviewed runtime/workflow files.
 9. Installer generates a unique Ed25519 SSH key pair locally. The private key remains on the customer's device. It verifies tunnl.gg host fingerprint before registration.
-10. Customer completes the separate tunnl.gg registration/confirmation process.
+10. Customer completes the separate tunnl.gg registration/confirmation process using a newly generated per-install identity; never reuse the maintainer's tunnel account/session or SSH key.
 11. Installer configures the workflow's HTTPS tunnel endpoint, OIDC permissions and repository/ref validation.
 12. A harmless end-to-end test is run; success is reported only after the matching result ID, sequence and exit code are verified.
 
@@ -49,7 +49,7 @@ The GitHub CLI is installed on-device; it is not assumed to exist in a fresh Ter
 
 A product-owned GitHub App is not required for this model. GitHub CLI authorization may grant broader user-account scopes than a narrowly permissioned GitHub App; explain the requested scopes and do not claim the CLI is inherently more restrictive.
 
-The installer must never read credentials from the maintainer's device or copy a developer's `gh` session to customers.
+The installer must never read credentials from the maintainer's device or copy a developer's `gh` session to customers. Each customer authenticates their own GitHub account locally on their own device.
 
 ## 6. OIDC runtime authentication
 
@@ -91,10 +91,24 @@ Android companion apps such as Termux:API or Termux:Boot cannot be silently inst
 
 HTTP 202 means accepted, not completed. No polling daemon is planned.
 
-## 9. Current blockers
+## 9. Per-customer isolation and secret lifecycle
 
-- The CLI prototype still contains the old GitHub App Device Flow and private-repository path; it must be replaced.
-- The bootstrap script and clean Termux dependency installation are not yet implemented/tested.
-- The daemon still hardcodes the developer repository and branch and reads a legacy config token.
-- Tunnel registration, host-key verification and workflow URL update are not yet implemented.
-- End-to-end testing on a separate GitHub account and Android device is required.
+For every fresh installation, generate or obtain independently:
+- the customer's own GitHub CLI login (never copy the maintainer's `~/.config/gh` data);
+- a fresh Ed25519 SSH key pair, with the private key stored only on that customer's device;
+- a fresh tunnel/provider registration and customer-specific HTTPS endpoint;
+- a new device identity, local config, command journal and replay-protection state;
+- any local signing/encryption material required by the final runtime.
+
+The public repository receives only reviewed source, non-secret workflow templates and non-sensitive operational data. No customer-specific credential or private key is written to Git history, command/result JSON or workflow logs. Any GitHub Actions secret used by the workflow must be created in that customer's own repository and must be narrowly scoped; prefer OIDC for runtime identity instead of long-lived PATs.
+
+Provisioning must use an explicit allowlist of distributable source files, not a recursive copy of the maintainer's working tree or home directory. Exclude `.git`, `.env*`, `*.pem`, `*.key`, `id_*`, credential stores, local configs, logs, journals, caches, test fixtures containing secrets and runtime state. Scan the staged payload before the first commit and fail closed on suspicious credential-like content.
+
+A clean install must start with an empty customer state directory. A reinstall must preserve that customer's own credentials only when the customer explicitly chooses an in-place repair/update; it must never import maintainer state.
+
+## 10. Current blockers
+
+- The runtime daemon still needs per-customer repository/branch configuration and removal of legacy developer-specific token/config dependencies.
+- The installer needs an explicit source allowlist and automated secret/leak scanning before upload.
+- Per-customer SSH key generation, tunnl.gg registration and host-key verification are not implemented.
+- OIDC validation, durable replay protection and end-to-end testing on a separate account/device remain required.
