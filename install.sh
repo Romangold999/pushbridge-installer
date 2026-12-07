@@ -64,8 +64,11 @@ python "$WORK_DIR/repo/runtime/setup.py" --repo "$FULL_REPO" ||
   fail "Локальная инициализация устройства не завершилась."
 
 say "Код загружен в публичный репозиторий: https://github.com/$FULL_REPO"
-say "Следующий отдельный шаг — регистрация нового SSH-ключа на tunnl.gg:"
-printf 'ssh -tt -i "$HOME/.ssh/pushbridge_ed25519" -o IdentitiesOnly=yes -o UserKnownHostsFile="$HOME/.config/pushbridge/known_hosts" -o StrictHostKeyChecking=yes link@proxy.tunnl.gg\\n'
-say "После регистрации запусти daemon командой:"
-printf 'mkdir -p "$HOME/.config/pushbridge" && nohup python "$HOME/.local/share/pushbridge/bridge.py" >> "$HOME/.config/pushbridge/bridge.log" 2>&1 </dev/null &\\n'
-say "Полная сквозная проверка OIDC и туннеля ещё должна пройти на отдельном тестовом устройстве."
+say "Локальный launcher установлен: pushbridge"
+say "Сначала зарегистрируй отдельный SSH-ключ на tunnl.gg:"
+printf 'pushbridge register\\n'
+say "Заверши регистрацию в браузере по инструкции tunnl.gg, затем запусти сервис:"
+printf 'pushbridge start\\n'
+say "Управление сервисом:"
+printf 'pushbridge status  — состояние и URL туннеля\\npushbridge logs    — журнал\\npushbridge stop    — остановка\\n'
+say "Сквозную проверку GitHub Actions → OIDC → tunnl.gg → Termux выполняют отдельно перед публичным релизом."
