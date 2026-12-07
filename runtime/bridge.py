@@ -13,6 +13,7 @@ def log(s):
  line="["+datetime.now(timezone.utc).isoformat()+"] "+str(s); print(line,flush=True)
  try:
   with open(LOG,"a",encoding="utf-8") as f:f.write(line+"\n")
+  os.chmod(LOG,0o600)
  except:pass
 def readj(p,d):
  try:
