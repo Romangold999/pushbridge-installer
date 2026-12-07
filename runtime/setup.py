@@ -143,7 +143,7 @@ exec bash "$HOME/.local/share/pushbridge/rollback-agent-loop.sh"
     os.chmod(rollback_launcher, 0o700)
 
     launcher = Path(prefix) / "bin" / "pushbridge"
-    launcher.write_text("""#!/data/data/com.termux/files/usr/bin/bash
+    launcher.write_text(r"""#!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 ROOT="$HOME/.config/pushbridge"
 APP="$HOME/.local/share/pushbridge"
