@@ -259,6 +259,7 @@ def tunnel_loop():
       if not url.startswith("https://") or not url.endswith(".tunnl.gg"):log("Unexpected tunnel URL");continue
       changed=cfg.get("tunnel_url")!=url;cfg["tunnel_url"]=url;writej(CONFIG,cfg);log("Tunnel URL "+url)
       if changed:set_workflow_url(url)
+      else:log("Tunnel URL unchanged; stable identity confirmed")
      elif x.get("event")=="request":log("Request "+str(x.get("method"))+" "+str(x.get("path"))+" => "+str(x.get("status")))
      elif x.get("event")=="notice":log("tunnl notice "+json.dumps(x)[:500])
      else:log("tunnl "+line[:500])
