@@ -24,7 +24,7 @@ def writej(p,o):
  os.chmod(t,0o600);os.replace(t,p)
 def api(method,path,data=None):
  if not shutil.which("gh"):raise RuntimeError("GitHub CLI (gh) is missing.")
- cmd=["gh","api","--hostname","github.com","--method",method.upper(),path]
+ cmd=["gh","api","--hostname","github.com","--method",method.upper(),path.lstrip("/")]
  payload=None
  if data is not None:
   cmd.extend(["--input","-"])
