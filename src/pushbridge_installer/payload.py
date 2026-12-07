@@ -23,7 +23,7 @@ _SECRET_PATTERNS = (
 )
 
 _FORBIDDEN_PARTS = {
-    ".git", ".github", "__pycache__", ".venv", "venv", "node_modules",
+    ".git", "__pycache__", ".venv", "venv", "node_modules",
     "credentials", "secrets", "runtime", "logs", "journal", "cache",
 }
 _FORBIDDEN_NAMES = {
@@ -70,10 +70,13 @@ def build_payload(source_root: str | Path, allowlist: list[str]) -> dict[str, st
         if normalized in seen:
             raise PayloadError(f"Duplicate payload path: {normalized}")
         seen.add(normalized)
-        candidate = (root / Path(*relative.parts)).resolve()
+        unresolved = root / Path(*relative.parts)
+        if any(part.is_symlink() for part in [unresolved, *unresolved.parents] if part != root):
+            raise PayloadError(f"Symlinks are forbidden in payload: {normalized}")
+        candidate = unresolved.resolve()
         if root not in candidate.parents:
             raise PayloadError(f"Payload path escapes source root: {normalized}")
-        if not candidate.is_file() or candidate.is_symlink():
+        if not candidate.is_file():
             raise PayloadError(f"Allowlisted source file is missing or not regular: {normalized}")
         try:
             content = candidate.read_text(encoding="utf-8")
