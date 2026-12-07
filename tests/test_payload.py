@@ -25,7 +25,7 @@ class PayloadTests(unittest.TestCase):
     def test_private_and_runtime_paths_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for path in [".env", "id_ed25519", "secrets/token.txt", "runtime/state.json", "../outside.py"]:
+            for path in [".env", "id_ed25519", "secrets/token.txt", "push-bridge/runtime/state.json", "../outside.py"]:
                 with self.subTest(path=path), self.assertRaises(PayloadError):
                     build_payload(root, [path])
 
