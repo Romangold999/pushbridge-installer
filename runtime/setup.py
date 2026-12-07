@@ -98,6 +98,7 @@ def initialize(repo: str, branch: str = "push-bridge") -> dict:
         "ssh_key": str(KEY),
         "known_hosts": str(KNOWN),
         "tunnel_url": None,
+        "tunnel_mode": "pending_registration",
     }
     temporary = Path(str(CONFIG) + ".tmp")
     temporary.write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -152,7 +153,34 @@ KEY="$HOME/.ssh/pushbridge_ed25519"
 KNOWN="$ROOT/known_hosts"
 mkdir -p "$ROOT"
 case "${1:-status}" in
+  register)
+    if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
+      kill -TERM "$(cat "$PID")" 2>/dev/null || true
+      sleep 2
+    fi
+    echo "Открой ссылку tunnl.gg, которую покажет SSH, и подтверди регистрацию этого ключа."
+    ssh -t -i "$KEY" -o IdentitiesOnly=yes -o UserKnownHostsFile="$KNOWN" -o StrictHostKeyChecking=yes link@proxy.tunnl.gg || { echo "Регистрация ключа не завершена."; exit 1; }
+    python - "$ROOT/config.json" <<'PY'
+import json,os,sys
+p=sys.argv[1]
+d=json.load(open(p,encoding="utf-8"))
+d["tunnel_mode"]="stable"
+t=p+".tmp"
+with open(t,"w",encoding="utf-8") as f: json.dump(d,f,indent=2)
+os.chmod(t,0o600)
+os.replace(t,p)
+PY
+    echo "Ключ зарегистрирован. Запускаю постоянный адрес..."
+    "$0" start
+    ;;
   start)
+    MODE="$(python - "$ROOT/config.json" <<'PY'
+import json,sys
+try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_mode","pending_registration"))
+except Exception: print("pending_registration")
+PY
+)"
+    [[ "$MODE" == "stable" ]] || { echo "Сначала выполни одноразовую регистрацию: pushbridge register"; exit 1; }
     if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
       echo "PushBridge уже запущен (PID $(cat "$PID"))."; exit 0
     fi
@@ -190,8 +218,8 @@ except Exception:
  print("Конфигурация не найдена.")
 PY
     ;;
-  logs) tail -n 100 "$LOG" 2>/dev/null || echo "Лог пока пуст." ;;
-  *) echo "Использование: pushbridge {start|stop|status|logs}"; exit 2 ;;
+  logs|log) tail -n 100 "$LOG" 2>/dev/null || echo "Лог пока пуст." ;;
+  *) echo "Использование: pushbridge {register|start|stop|status|logs}"; exit 2 ;;
 esac
 """, encoding="utf-8")
     os.chmod(launcher, 0o700)
@@ -211,7 +239,7 @@ def main() -> int:
     print("Repository:", config["repo"])
     print("Device ID:", config["device_id"])
     print("Private SSH key remains on this device:", config["ssh_key"])
-    print("Tunnel mode: automatic anonymous URL; no tunnl.gg account or registration required.")
+    print("Tunnel mode: stable URL tied to this device SSH key; one-time free tunnl.gg key registration is required.")
     return 0
 
 
