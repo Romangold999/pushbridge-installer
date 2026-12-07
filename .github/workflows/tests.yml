@@ -17,6 +17,8 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile Python source
         run: python -m compileall -q src tests
+      - name: Check bootstrap shell syntax
+        run: bash -n install.sh
       - name: Check CLI entry point
         run: PYTHONPATH=src python -m pushbridge_installer.cli --help
       - name: Run standard-library unit tests
