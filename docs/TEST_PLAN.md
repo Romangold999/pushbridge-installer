@@ -26,13 +26,14 @@ Repository CI and code-level tests are run during implementation. The separate-d
 - [ ] Verify actual creation and rerun/recovery against a disposable account.
 - [ ] Audit Git history for accidental credentials or personal data.
 
-## D. Tunnel registration
+## D. Automatic anonymous tunnel
 - [x] Generate a unique Ed25519 key pair with restrictive private-key permissions.
 - [x] Verify the pinned tunnl.gg host key fingerprint.
-- [x] Provide a separate interactive registration command.
-- [x] Capture and validate the customer's HTTPS tunnel URL.
-- [x] Update the workflow URL using the current file SHA.
-- [ ] Confirm provider registration, stable URL and reconnect behavior on a disposable device.
+- [x] Use tunnl.gg anonymous random-URL mode; no account or interactive registration.
+- [x] Capture and validate the customer's HTTPS tunnel URL from JSON-line SSH output.
+- [x] Update the workflow URL using the current file SHA on initial connection and every reconnect.
+- [x] Start the daemon automatically from the one-command installer and wait for URL publication.
+- [ ] Confirm anonymous connection, URL rotation and reconnect behavior on a disposable device.
 
 ## E. Daemon and OIDC dispatch
 - [x] Listener binds only to loopback.
