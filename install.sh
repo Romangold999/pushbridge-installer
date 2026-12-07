@@ -63,5 +63,5 @@ printf '  pushbridge register\n'
 say "После регистрации запусти:"
 printf '  pushbridge start\n'
 say "Проверка и обслуживание:"
-printf '  pushbridge status\n  pushbridge logs\n  pushbridge-maintenance check\n  pushbridge-maintenance repair --source <папка-runtime>\n  pushbridge-maintenance uninstall\n'
+printf '  pushbridge status\n  pushbridge logs\n  pushbridge stop\n  pushbridge-maintenance check\n  pushbridge-maintenance repair --source <папка-runtime>\n  pushbridge-maintenance uninstall\n'
 say "Удаление по умолчанию сохраняет локальную резервную копию и НЕ удаляет GitHub-репозиторий."
