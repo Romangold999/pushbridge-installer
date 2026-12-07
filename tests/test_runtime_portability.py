@@ -30,6 +30,7 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertNotIn("pkg install", source)
         self.assertIn("curl --version", source)
         self.assertIn("git ls-remote https://github.com/Romangold999/pushbridge-installer.git HEAD", source)
+        self.assertLess(source.index("if [[ -e \"$CONFIG\" ]]"), source.index("create-repo"))
 
     def test_readme_documents_broken_curl_bootstrap_recovery(self):
         source = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -117,6 +118,12 @@ class RuntimePortabilityTests(unittest.TestCase):
             self.assertIn(status, source)
         self.assertIn("command → result → analysis → next command", source)
 
+    def test_provision_allowlist_contains_all_required_sidecars_and_is_idempotent(self):
+        source = (ROOT / "src/pushbridge_installer/provision.py").read_text(encoding="utf-8")
+        for path in ("runtime/agent_loop.py", "runtime/rollback-agent-loop.sh", "runtime/maintenance.py"):
+            self.assertIn(path, source)
+        self.assertIn("refusing to overwrite it automatically", source)
+
     def test_agent_loop_installed_separately_and_has_scoped_rollback(self):
         setup = (ROOT / "runtime/setup.py").read_text(encoding="utf-8")
         rollback = (ROOT / "runtime/rollback-agent-loop.sh").read_text(encoding="utf-8")
@@ -135,6 +142,7 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn("GitHub repository retained", source)
         self.assertIn("REMOVE PUSHBRIDGE", source)
         self.assertIn("def repair(source)", source)
+        self.assertIn("Could not safely extract", source)
 
     def test_installer_prints_supported_lifecycle_commands(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
