@@ -48,14 +48,16 @@ The target runtime preserves the event-driven model: GitHub Actions + GitHub OID
 
 ## Current development state
 
+The first provisioning slice now installs Termux packages (including `gh`), signs in through GitHub CLI, and creates/verifies a public repository. It does **not** yet deploy the PushBridge daemon, OIDC workflow or tunnel.
+
 - [x] Separate public installer repository created.
 - [x] Existing event-driven PushBridge architecture audited.
 - [x] Initial GitHub App prototype and tests created (retained temporarily as historical code; not used by the new flow).
 - [x] Architecture decision changed to GitHub CLI; no dedicated GitHub App.
 - [x] Customer repository visibility fixed as public-only in the design.
 - [x] Termux dependency bootstrap designed to install `gh` before using it.
-- [ ] Replace the prototype authorization/provisioning code with the GitHub CLI implementation.
-- [ ] Implement and test the Termux bootstrap script.
+- [x] Replace customer authorization/provisioning with the GitHub CLI implementation.
+- [x] Add the initial Termux bootstrap script and CLI provisioning tests.
 - [ ] Refactor the daemon for per-customer repository/branch configuration.
 - [ ] Implement safe public-repository file provisioning.
 - [ ] Implement tunnl.gg registration and OIDC end-to-end validation.
