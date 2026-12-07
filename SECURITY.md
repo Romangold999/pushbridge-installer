@@ -43,3 +43,23 @@ PushBridge executes shell commands with the Termux app user's permissions. It is
 - Test on a disposable GitHub account and separate Android/Termux device.
 - Do not test by changing the maintainer's active PushBridge installation.
 - Never claim installation success without verifying the exact end-to-end command ID, sequence and exit code.
+
+
+## Per-customer isolation (mandatory)
+
+Every installation must create and use its own customer identity and state. Never copy or reuse the maintainer's or another customer's:
+- GitHub CLI credential store, OAuth/access/refresh tokens or authenticated session;
+- SSH private/public key pair;
+- tunnl.gg account session, registration, tunnel URL or host-specific configuration;
+- local config, device identifier, command journal, replay cache or runtime state;
+- GitHub repository secrets, workflow credentials or personal data.
+
+Generate a fresh SSH key pair and device identity for each installation. Keep private material on that customer's device with restrictive filesystem permissions. Authenticate the customer's GitHub account locally through their own GitHub CLI Device Flow. Any provider-side registration must be performed for that customer, not borrowed from the maintainer.
+
+## Safe source transfer
+
+Build customer repositories from a reviewed allowlist of source files and templates. Never copy the maintainer's home directory, whole working tree, `.git` directory or runtime folders. Exclude environment files, credential stores, private keys, local configs, logs, journals, caches and test secrets. Run automated secret scanning on the exact staged payload before committing. If a potential secret is detected, stop and require review; do not silently redact and continue.
+
+The customer repository is public. Treat every committed byte, workflow log, command and result as public. Do not put customer secrets into repository files or command/result payloads. Prefer GitHub Actions OIDC over long-lived credentials. If a repository secret is strictly required, create it only in that customer's repository through an explicit, verified customer-authorized step.
+
+A reinstall/update may preserve the same customer's local credentials only after confirming the target account, repository and device identity. A new customer install always starts with fresh state.
