@@ -44,6 +44,28 @@ def require_gh() -> None:
         )
 
 
+def ensure_workflow_scope() -> None:
+    """Ensure Git-over-HTTPS can push files under .github/workflows."""
+    status = _run(["gh", "auth", "status", "--hostname", "github.com"])
+    scope_line = next(
+        (line for line in status.splitlines() if "token scopes:" in line.lower()),
+        "",
+    )
+    if not re.search(r"['\"]workflow['\"]", scope_line):
+        print("GitHub needs the additional 'workflow' permission to install its Actions workflow.")
+        _run(
+            ["gh", "auth", "refresh", "--hostname", "github.com", "--scopes", "workflow"],
+            capture=False,
+        )
+        status = _run(["gh", "auth", "status", "--hostname", "github.com"])
+        scope_line = next(
+            (line for line in status.splitlines() if "token scopes:" in line.lower()),
+            "",
+        )
+        if not re.search(r"['\"]workflow['\"]", scope_line):
+            raise InstallerError("GitHub did not grant the required workflow OAuth scope.")
+
+
 def authenticated_user() -> dict:
     require_gh()
     raw = _run(["gh", "api", "user"])
@@ -77,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "auth":
             _run([
                 "gh", "auth", "login", "--hostname", "github.com",
-                "--git-protocol", "https", "--web",
+                "--git-protocol", "https", "--web", "--scopes", "workflow",
             ], capture=False)
             user = authenticated_user()
             print("GitHub authorization successful for @" + str(user["login"]))
@@ -94,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
             metadata = json.loads(_run(["gh", "api", "repos/" + args.repo]))
             if metadata.get("private") is not False or metadata.get("visibility") != "public":
                 raise InstallerError("Target repository is not confirmed PUBLIC; upload stopped.")
+            ensure_workflow_scope()
             source_root = Path(args.source_root).resolve()
             if not (source_root / "runtime" / "bridge.py").is_file():
                 raise InstallerError("Installer source checkout does not contain the reviewed runtime bundle.")
