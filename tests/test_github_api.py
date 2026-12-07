@@ -31,27 +31,32 @@ class FakeOpener:
 
 
 class GitHubAPITests(unittest.TestCase):
-    def test_create_private_repository_defaults_to_private(self):
+    def test_create_public_repository_payload_and_visibility(self):
         opener = FakeOpener([{
             "full_name": "demo/pushbridge-device",
-            "private": True,
+            "private": False,
+            "visibility": "public",
             "default_branch": "main",
         }])
         api = GitHubAPI(lambda: "ghu-not-a-real-token", opener=opener)
-        result = api.create_private_repository("pushbridge-device", "Personal bridge")
-        self.assertTrue(result["private"])
-        request = opener.requests[0][0]
-        self.assertEqual(request.method, "POST")
-        body = json.loads(request.data.decode())
-        self.assertIs(body["private"], True)
+        result = api.create_public_repository("pushbridge-device", "Personal bridge")
+        self.assertIs(result["private"], False)
+        body = json.loads(opener.requests[0][0].data.decode())
+        self.assertIs(body["private"], False)
         self.assertIs(body["auto_init"], True)
-        self.assertNotIn("ghu-not-a-real-token", request.full_url)
+        self.assertNotIn("ghu-not-a-real-token", opener.requests[0][0].full_url)
+
+    def test_private_repository_response_is_rejected(self):
+        opener = FakeOpener([{"full_name":"demo/repo","private":True}])
+        api = GitHubAPI(lambda:"token",opener=opener)
+        with self.assertRaises(GitHubAPIError):
+            api.create_public_repository("repo")
 
     def test_invalid_repo_name_is_rejected_before_network(self):
         opener = FakeOpener([])
         api = GitHubAPI(lambda: "token", opener=opener)
         with self.assertRaises(ValueError):
-            api.create_private_repository("../bad")
+            api.create_public_repository("../bad")
         self.assertEqual(opener.requests, [])
 
     def test_create_branch_uses_base_sha(self):
