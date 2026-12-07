@@ -31,7 +31,7 @@ PY
   say "Автоматически запускаю PushBridge и подключаю бесплатный туннель tunnl.gg..."
   pushbridge start || fail "Не удалось запустить PushBridge. Проверь pushbridge logs."
   for _ in $(seq 1 60); do
-    if tail -c "+$((log_bytes + 1))" "$HOME/.config/pushbridge/bridge.log" 2>/dev/null | grep -q "Customer tunnel URL written"; then
+    if tail -c "+$((log_bytes + 1))" "$HOME/.config/pushbridge/bridge.log" 2>/dev/null | grep -q "Tunnel URL "; then
       URL="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
 import json,sys
 try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
