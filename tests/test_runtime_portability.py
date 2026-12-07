@@ -92,6 +92,23 @@ class RuntimePortabilityTests(unittest.TestCase):
             module.savejournal(journal)
             self.assertEqual(len(module.journal()["items"]), 150)
 
+    def test_agent_loop_sidecar_compiles_and_exposes_expected_states(self):
+        source = (ROOT / "runtime/agent_loop.py").read_text(encoding="utf-8")
+        ast.parse(source, filename="runtime/agent_loop.py")
+        for status in ("RUNNING", "WAITING_CHATGPT", "WAITING_APPROVAL", "COMPLETED", "NEED_RECOVERY"):
+            self.assertIn(status, source)
+        self.assertIn("command → result → analysis → next command", source)
+
+    def test_agent_loop_installed_separately_and_has_scoped_rollback(self):
+        setup = (ROOT / "runtime/setup.py").read_text(encoding="utf-8")
+        rollback = (ROOT / "runtime/rollback-agent-loop.sh").read_text(encoding="utf-8")
+        self.assertIn("agent_loop.py", setup)
+        self.assertIn("pushbridge-agent", setup)
+        self.assertIn("rollback-agent-loop", setup)
+        self.assertIn('rm -f "$APP/agent_loop.py" "$BIN"', rollback)
+        self.assertNotIn('rm -rf "$HOME/.config/pushbridge"', rollback)
+        self.assertNotIn("kill ", rollback)
+
     def test_installer_prints_supported_lifecycle_commands(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         for command in ("pushbridge register", "pushbridge start", "pushbridge status", "pushbridge logs", "pushbridge stop"):
