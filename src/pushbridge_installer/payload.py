@@ -24,7 +24,7 @@ _SECRET_PATTERNS = (
 
 _FORBIDDEN_PARTS = {
     ".git", "__pycache__", ".venv", "venv", "node_modules",
-    "credentials", "secrets", "runtime", "logs", "journal", "cache",
+    "credentials", "secrets", "logs", "journal", "cache",
 }
 _FORBIDDEN_NAMES = {
     ".env", ".env.local", ".env.production", "config.json",
@@ -38,7 +38,7 @@ def _safe_relative_path(raw: str) -> PurePosixPath:
     path = PurePosixPath(raw)
     if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
         raise PayloadError(f"Unsafe payload path: {raw!r}")
-    if any(part in _FORBIDDEN_PARTS for part in path.parts):
+    if any(part in _FORBIDDEN_PARTS for part in path.parts) or ("runtime" in path.parts and path.parts[0] != "runtime"):
         raise PayloadError(f"Runtime or private directory is forbidden: {raw}")
     name = path.name
     if name in _FORBIDDEN_NAMES or name.startswith(".env"):
