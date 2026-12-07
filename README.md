@@ -3,7 +3,7 @@
 One-command provisioning for a personal PushBridge on Android Termux.
 
 **Repository:** [Romangold999/pushbridge-installer](https://github.com/Romangold999/pushbridge-installer)  
-**Status:** implementation complete; clean-device end-to-end validation and public release are pending.
+**Status:** installer logic updated for fresh installs and in-place repairs; clean-device and upgrade end-to-end validation are still pending.
 
 ## Non-negotiable design decisions
 
@@ -13,7 +13,7 @@ One-command provisioning for a personal PushBridge on Android Termux.
 - Package installation uses `apt` directly, so a first-run install does not depend on a previously selected `pkg` mirror.
 - The customer uses the official GitHub CLI (`gh`) and their own GitHub account. No product-owned GitHub App or Client ID is required.
 - GitHub Actions uses OIDC to authenticate workflow-to-device dispatch. OIDC is separate from the user's GitHub CLI login.
-- Every customer receives their own GitHub login, SSH key pair, device identity and local runtime state. tunnl.gg uses its free stable-URL mode, bound to each device SSH key. Each device performs a one-time email-link registration of its own public SSH key; the private key never leaves the phone. No maintainer/customer credentials or keys are copied or reused. No maintainer/customer credentials or keys are copied or reused.
+- Every customer receives their own GitHub login, SSH key pair, device identity and local runtime state. tunnl.gg uses its free stable-URL mode, bound to each device SSH key. Each device performs a one-time email-link registration of its own public SSH key; the private key never leaves the phone. No maintainer/customer credentials or keys are copied or reused.
 - Customer repositories are populated from a reviewed source-file allowlist, never by copying a developer working tree wholesale; secret scanning runs before upload.
 
 ## One-command entry point
@@ -48,8 +48,10 @@ If `apt update` reports an unavailable repository, run `termux-change-repo` and 
 6. Create and verify a **public** customer repository.
 7. Upload only reviewed runtime files and the OIDC workflow.
 8. Generate a fresh per-device Ed25519 key, config, device ID and local journal.
-9. Automatically start the daemon and connect to tunnl.gg using an anonymous random URL (no registration or account).
-10. The daemon publishes the current tunnel URL into `push-bridge/tunnel-url.txt`; if the tunnel reconnects with a new URL, it updates the file again.
+9. Create a per-device Ed25519 SSH key and local configuration.
+10. Run the one-time free tunnl.gg key registration (`link@proxy.tunnl.gg`) and confirm the email sign-in link in the browser.
+11. Start the daemon using `stable@proxy.tunnl.gg`; publish the key-bound stable URL to `push-bridge/tunnel-url.txt`.
+12. On reconnect, reuse the same registered key and URL. No new GitHub repository or SSH identity is created.
 
 ## Automatic checks, repair and removal
 
