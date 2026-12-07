@@ -9,6 +9,9 @@ description = "Provision a personal PushBridge on Android Termux"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+pushbridge-installer = "pushbridge_installer.cli:main"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
