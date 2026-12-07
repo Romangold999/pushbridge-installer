@@ -32,6 +32,7 @@ class CliTests(unittest.TestCase):
             "",
             json.dumps({
                 "full_name": "demo/pushbridge",
+                "owner": {"login": "demo"},
                 "private": False,
                 "visibility": "public",
                 "html_url": "https://github.com/demo/pushbridge",
@@ -48,7 +49,7 @@ class CliTests(unittest.TestCase):
         run.side_effect = [
             json.dumps({"login": "demo", "id": 42}),
             "",
-            json.dumps({"full_name": "demo/pushbridge", "private": True, "visibility": "private"}),
+            json.dumps({"full_name": "demo/pushbridge", "owner": {"login": "demo"}, "private": True, "visibility": "private"}),
         ]
         self.assertEqual(cli.main(["create-repo", "--name", "pushbridge"]), 1)
 
