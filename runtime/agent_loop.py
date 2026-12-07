@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Rollbackable, local Agent Loop journal for PushBridge.
 
+Work cycle: command → result → analysis → next command.
+
 This module records checkpoints and next actions. It does not execute shell
 commands or wake ChatGPT; a resumed ChatGPT session reads the journal and
 chooses the next safe action.
