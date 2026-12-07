@@ -1,14 +1,20 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 start_pushbridge() {
-  local existing_url log_bytes
+  local existing_url log_bytes tunnel_mode
+  tunnel_mode="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
+import json,sys
+try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_mode","legacy"))
+except Exception: print("legacy")
+PY
+)"
   existing_url="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
 import json,sys
 try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
 except Exception: print("")
 PY
 )"
-  if [[ -n "$existing_url" ]] && curl -fsS --max-time 5 "$existing_url/health" >/dev/null 2>&1; then
+  if [[ "$tunnel_mode" == "anonymous" && -n "$existing_url" ]] && curl -fsS --max-time 5 "$existing_url/health" >/dev/null 2>&1; then
     say "PushBridge уже работает: $existing_url"
     return 0
   fi
