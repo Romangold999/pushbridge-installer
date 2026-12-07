@@ -116,9 +116,14 @@ def verify_oidc(raw_token):
   expected=b"\x00\x01"+b"\xff"*(k-len(prefix)-len(digest)-3)+b"\x00"+prefix+digest
   if not hmac.compare_digest(decoded,expected):return reject("RSA signature mismatch")
   with _jti_lock:
-   persisted=readj(OIDC_JTI,{})
+   try:
+    with open(OIDC_JTI,encoding="utf-8") as jf:persisted=json.load(jf)
+   except FileNotFoundError:
+    persisted={}
+   if not isinstance(persisted,dict):return reject("persistent replay journal is corrupt")
+   if any(not isinstance(key,str) or not isinstance(value,int) for key,value in persisted.items()):return reject("persistent replay journal has invalid entries")
    if jti in persisted:return reject("replayed jti (persistent)")
-   persisted={key:value for key,value in persisted.items() if isinstance(value,int) and value>=now}
+   persisted={key:value for key,value in persisted.items() if value>=now}
    persisted[jti]=exp
    writej(OIDC_JTI,persisted)
    _seen_jti.update(persisted)
@@ -217,14 +222,11 @@ class H(http.server.BaseHTTPRequestHandler):
    log("Rejected event: "+str(e)[:700]);send(self,400,{"error":str(e)[:700]})
 def set_workflow_url(url):
  try:
-  s,sha=getfile(WORKFLOW,BRANCH)
-  if "https://PENDING-TUNNEL-URL" not in s:
-   if url in s:return
-   log("Workflow URL already set; check manually if tunnel URL changed.");return
-  s=s.replace("https://PENDING-TUNNEL-URL",url.rstrip("/"))
-  api("PUT",f"/repos/{REPO}/contents/{WORKFLOW}",{"message":"Configure stable push tunnel URL","content":base64.b64encode(s.encode()).decode(),"sha":sha,"branch":BRANCH})
-  log("Workflow URL configured.")
- except Exception as e:log("Workflow URL update failed: "+str(e)[:700])
+  if not url.startswith("https://") or not url.endswith(".tunnl.gg"):
+   raise ValueError("Tunnel URL is not a valid HTTPS tunnl.gg address.")
+  putfile("push-bridge/tunnel-url.txt",url.rstrip("/")+"\\n","Configure customer tunnel URL")
+  log("Customer tunnel URL written to push-bridge/tunnel-url.txt.")
+ except Exception as e:log("Tunnel URL update failed: "+str(e)[:700])
 def tunnel_loop():
  global tunnel_proc
  key=cfg["ssh_key"];kh=cfg["known_hosts"]
