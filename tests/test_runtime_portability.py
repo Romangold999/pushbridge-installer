@@ -17,6 +17,12 @@ class RuntimePortabilityTests(unittest.TestCase):
             source = (ROOT / relative).read_text(encoding="utf-8")
             ast.parse(source, filename=relative)
 
+    def test_workflow_dispatch_is_limited_to_command_file_changes(self):
+        source = (ROOT / "runtime/push-bridge.yml").read_text(encoding="utf-8")
+        self.assertIn("paths:", source)
+        self.assertIn("- push-bridge/command.json", source)
+        self.assertIn("id-token: write", source)
+
     def test_runtime_does_not_reference_maintainer_identity_or_legacy_token_file(self):
         for relative in ("runtime/bridge.py", "runtime/setup.py", "runtime/push-bridge.yml"):
             source = (ROOT / relative).read_text(encoding="utf-8")
