@@ -21,13 +21,14 @@
 - [x] Exact pushed commit SHA used to retrieve the command.
 - [x] Per-customer Ed25519 key, device identity, local config and runtime directory.
 - [x] Pinned tunnl.gg host key fingerprint checked using a temporary key file.
-- [x] Launcher installed into Termux PATH with register/start/stop/status/logs commands.
+- [x] Launcher installed into Termux PATH with start/stop/status/logs commands.
 
-## Phase 3 — tunnel onboarding
-- [x] Separate provider registration step using the customer's own SSH key.
-- [x] Reconnecting stable tunnl.gg tunnel and health endpoint.
-- [x] Daemon stores the tunnel URL locally and updates the customer workflow using the current file SHA.
-- [ ] Verify registration and tunnel behavior on a disposable device.
+## Phase 3 — automatic anonymous tunnel
+- [x] Use tunnl.gg's no-account random URL mode; no manual provider registration.
+- [x] Reconnecting tunnel and health endpoint.
+- [x] Daemon stores the current tunnel URL locally and updates the customer repository on every new session.
+- [x] One-command installer starts the daemon and waits for successful URL publication.
+- [ ] Verify anonymous tunnel and URL rotation behavior on a disposable device.
 
 ## Phase 4 — lifecycle and recovery
 - [x] Start, stop, status and logs commands.

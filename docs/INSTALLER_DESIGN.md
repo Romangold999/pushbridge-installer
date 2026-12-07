@@ -25,9 +25,9 @@ The existing event-driven implementation in `Romangold999/termux-bridge`, branch
 6. CLI verifies the active account with `gh api user`. It must not print or export the OAuth token.
 7. CLI creates the customer's repository with `gh repo create NAME --public` (never `--private`), then reads repository metadata and verifies public visibility.
 8. Installer creates the dedicated branch and uploads the reviewed runtime/workflow files.
-9. Installer generates a unique Ed25519 SSH key pair locally. The private key remains on the customer's device. It verifies tunnl.gg host fingerprint before registration.
-10. Customer completes the separate tunnl.gg registration/confirmation process using a newly generated per-install identity; never reuse the maintainer's tunnel account/session or SSH key.
-11. Customer runs `pushbridge register` and completes tunnl.gg's interactive confirmation. Customer then runs `pushbridge start`; the daemon publishes the validated HTTPS tunnel URL into `push-bridge/tunnel-url.txt`. The workflow requests OIDC and is limited to changes to `push-bridge/command.json`.
+9. Installer generates a unique Ed25519 SSH key pair locally and verifies the pinned tunnl.gg host fingerprint. The private key remains on the customer's device.
+10. Installer automatically starts the daemon. It connects to `proxy.tunnl.gg` without the `stable@` account-only username, receiving an anonymous random HTTPS URL without browser/email registration.
+11. Daemon publishes the validated URL into `push-bridge/tunnel-url.txt`; each reconnect republishes the new random URL. The workflow requests OIDC and is limited to changes to `push-bridge/command.json`.
 12. A harmless end-to-end test is run; success is reported only after the matching result ID, sequence and exit code are verified.
 
 ## 4. Why public repositories

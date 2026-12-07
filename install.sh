@@ -1,5 +1,44 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
+start_pushbridge() {
+  local existing_url log_bytes
+  existing_url="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
+import json,sys
+try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
+except Exception: print("")
+PY
+)"
+  if [[ -n "$existing_url" ]] && curl -fsS --max-time 5 "$existing_url/health" >/dev/null 2>&1; then
+    say "PushBridge уже работает: $existing_url"
+    return 0
+  fi
+  if pushbridge status 2>/dev/null | grep -q "RUNNING"; then
+    say "Перезапускаю не отвечающий туннель..."
+    pushbridge stop || true
+    sleep 2
+  fi
+  log_bytes="$(wc -c < "$HOME/.config/pushbridge/bridge.log" 2>/dev/null || echo 0)"
+  say "Автоматически запускаю PushBridge и подключаю бесплатный туннель tunnl.gg..."
+  pushbridge start || fail "Не удалось запустить PushBridge. Проверь pushbridge logs."
+  for _ in $(seq 1 60); do
+    if tail -c "+$((log_bytes + 1))" "$HOME/.config/pushbridge/bridge.log" 2>/dev/null | grep -q "Customer tunnel URL written"; then
+      URL="$(python - "$HOME/.config/pushbridge/config.json" <<'PY'
+import json,sys
+try: print(json.load(open(sys.argv[1],encoding="utf-8")).get("tunnel_url") or "")
+except Exception: print("")
+PY
+)"
+      if [[ -n "$URL" ]]; then
+        say "Туннель подключён: $URL"
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  say "Демон запущен, но адрес туннеля пока не получен. Последние строки лога:"
+  tail -n 40 "$HOME/.config/pushbridge/bridge.log" 2>/dev/null || true
+  fail "Туннель не подтвердил подключение за 60 секунд. Повторный запуск установщика безопасен; ключи и репозиторий сохраняются."
+}
 say() { printf '\n[PushBridge] %s\n' "$*"; }
 fail() { say "ОШИБКА: $*"; exit 1; }
 [[ -n "${PREFIX:-}" && "$PREFIX" == /data/data/com.termux/files/usr ]] || fail "Запусти установщик внутри официального Termux."
@@ -37,7 +76,8 @@ if [[ -e "$CONFIG" ]]; then
   python "$WORK_DIR/repo/runtime/maintenance.py" repair --source "$WORK_DIR/repo/runtime" || fail "Автоматическое восстановление остановлено безопасно. Конфигурация и ключи не удалялись."
   say "Проверка после восстановления..."
   python "$WORK_DIR/repo/runtime/maintenance.py" check || fail "Проверка не пройдена. Ничего не удаляй вручную; пришли вывод."
-  say "Существующий PushBridge проверен/восстановлен. Репозиторий, SSH-ключ и tunnel identity сохранены."
+  say "Существующий PushBridge проверен/восстановлен. Репозиторий и SSH-ключ сохранены."
+  start_pushbridge
   exit 0
 fi
 if [[ -e "$HOME/.ssh/pushbridge_ed25519" || -e "$HOME/.ssh/pushbridge_ed25519.pub" ]]; then
@@ -57,11 +97,9 @@ say "Создаю локальную идентичность устройств
 python "$WORK_DIR/repo/runtime/setup.py" --repo "$FULL_REPO" || fail "Локальная инициализация не завершилась. Публичный репозиторий сохранён; локальные файлы не удаляй до диагностики."
 say "Проверяю новую установку..."
 python "$WORK_DIR/repo/runtime/maintenance.py" check || fail "Проверка новой установки не пройдена. Данные и ключи сохранены для безопасного восстановления."
+start_pushbridge
 say "Установка завершена: https://github.com/$FULL_REPO"
-say "Следующий шаг — регистрация отдельного SSH-ключа на tunnl.gg:"
-printf '  pushbridge register\n'
-say "После регистрации запусти:"
-printf '  pushbridge start\n'
+say "Туннель подключается автоматически; регистрация tunnl.gg не требуется."
 say "Проверка и обслуживание:"
 printf '  pushbridge status\n  pushbridge logs\n  pushbridge stop\n  pushbridge-maintenance check\n  pushbridge-maintenance repair --source <папка-runtime>\n  pushbridge-maintenance uninstall\n'
 say "Удаление по умолчанию сохраняет локальную резервную копию и НЕ удаляет GitHub-репозиторий."

@@ -152,9 +152,6 @@ KEY="$HOME/.ssh/pushbridge_ed25519"
 KNOWN="$ROOT/known_hosts"
 mkdir -p "$ROOT"
 case "${1:-status}" in
-  register)
-    exec ssh -tt -i "$KEY" -o IdentitiesOnly=yes -o UserKnownHostsFile="$KNOWN" -o StrictHostKeyChecking=yes link@proxy.tunnl.gg
-    ;;
   start)
     if [[ -f "$PID" ]] && kill -0 "$(cat "$PID")" 2>/dev/null; then
       echo "PushBridge уже запущен (PID $(cat "$PID"))."; exit 0
@@ -194,7 +191,7 @@ except Exception:
 PY
     ;;
   logs) tail -n 100 "$LOG" 2>/dev/null || echo "Лог пока пуст." ;;
-  *) echo "Использование: pushbridge {register|start|stop|status|logs}"; exit 2 ;;
+  *) echo "Использование: pushbridge {start|stop|status|logs}"; exit 2 ;;
 esac
 """, encoding="utf-8")
     os.chmod(launcher, 0o700)
@@ -214,7 +211,7 @@ def main() -> int:
     print("Repository:", config["repo"])
     print("Device ID:", config["device_id"])
     print("Private SSH key remains on this device:", config["ssh_key"])
-    print("Next: register this new public key with tunnl.gg.")
+    print("Tunnel mode: automatic anonymous URL; no tunnl.gg account or registration required.")
     return 0
 
 
