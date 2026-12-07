@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise InstallerError("Repository name contains unsupported characters.")
             _run([
                 "gh", "repo", "create", args.name, "--public",
-                "--description", args.description, "--confirm",
+                "--description", args.description,
             ], capture=False)
             owner = str(user["login"])
             full_name = owner + "/" + args.name
