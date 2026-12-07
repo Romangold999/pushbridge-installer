@@ -29,6 +29,26 @@ class PayloadTests(unittest.TestCase):
                 with self.subTest(path=path), self.assertRaises(PayloadError):
                     build_payload(root, [path])
 
+    def test_workflow_files_are_allowed_by_explicit_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workflow = root / ".github" / "workflows"
+            workflow.mkdir(parents=True)
+            (workflow / "dispatch.yml").write_text("name: dispatch\\n", encoding="utf-8")
+            self.assertIn(".github/workflows/dispatch.yml", build_payload(root, [".github/workflows/dispatch.yml"]))
+
+    def test_symlink_sources_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root.parent / (root.name + "-outside.txt")
+            outside.write_text("safe", encoding="utf-8")
+            try:
+                (root / "link.txt").symlink_to(outside)
+                with self.assertRaises(PayloadError):
+                    build_payload(root, ["link.txt"])
+            finally:
+                outside.unlink(missing_ok=True)
+
     def test_empty_allowlist_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(PayloadError):
