@@ -48,8 +48,19 @@ def putfile(path,content,msg):
  d={"message":msg,"content":base64.b64encode(content.encode()).decode(),"branch":BRANCH}
  if sha:d["sha"]=sha
  return api("PUT",f"/repos/{REPO}/contents/{path}",d)
-def journal():return readj(JOURNAL,{"last_sequence":0,"items":[],"active":None})
-def savejournal(j):j["items"]=j.get("items",[])[-100:];writej(JOURNAL,j)
+def journal():
+ if not os.path.exists(JOURNAL):return {"last_sequence":0,"items":[],"active":None}
+ try:
+  with open(JOURNAL,encoding="utf-8") as f:j=json.load(f)
+ except Exception as e:
+  raise RuntimeError("Command replay journal is unreadable; refusing to execute commands.") from e
+ if not isinstance(j,dict) or not isinstance(j.get("last_sequence"),int) or isinstance(j.get("last_sequence"),bool) or j["last_sequence"]<0 or not isinstance(j.get("items"),list) or j.get("active") is not None and not isinstance(j.get("active"),dict):
+  raise RuntimeError("Command replay journal is corrupt; refusing to execute commands.")
+ for item in j["items"]:
+  if not isinstance(item,dict) or not isinstance(item.get("id"),str) or not isinstance(item.get("sequence"),int):
+   raise RuntimeError("Command replay journal has invalid entries; refusing to execute commands.")
+ return j
+def savejournal(j):writej(JOURNAL,j)
 def load():
  global cfg,REPO,BRANCH,CMD,RESULT,WORKFLOW
  os.makedirs(ROOT,mode=0o700,exist_ok=True);os.chmod(ROOT,0o700)
@@ -136,11 +147,11 @@ def getcmd(commit):
  s,_=getfile(CMD,commit);c=json.loads(s)
  if c.get("version")!=1 or c.get("status")!="ready":raise ValueError("No ready command at pushed commit.")
  if not isinstance(c.get("id"),str) or not c["id"] or len(c["id"])>120:raise ValueError("Invalid command id.")
- if not isinstance(c.get("sequence"),int) or c["sequence"]<1:raise ValueError("Invalid sequence.")
+ if not isinstance(c.get("sequence"),int) or isinstance(c.get("sequence"),bool) or c["sequence"]<1:raise ValueError("Invalid sequence.")
  if not isinstance(c.get("command"),str) or not c["command"].strip() or len(c["command"])>20000:raise ValueError("Invalid command text.")
  if c.get("approval","not_required") not in ("not_required","approved"):raise ValueError("Invalid approval flag.")
  c["timeout_seconds"]=c.get("timeout_seconds",300)
- if not isinstance(c["timeout_seconds"],int) or not 1<=c["timeout_seconds"]<=3600:raise ValueError("Invalid timeout.")
+ if not isinstance(c["timeout_seconds"],int) or isinstance(c["timeout_seconds"],bool) or not 1<=c["timeout_seconds"]<=3600:raise ValueError("Invalid timeout.")
  return c
 def finish(c,commit):
  started=datetime.now(timezone.utc).isoformat();jid=c["id"];j=journal()
