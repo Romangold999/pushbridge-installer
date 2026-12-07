@@ -6,6 +6,24 @@ from pushbridge_installer import cli
 
 
 class CliTests(unittest.TestCase):
+    @patch.object(cli, "_run")
+    def test_workflow_scope_is_added_when_missing(self, run):
+        run.side_effect = [
+            "Token scopes: 'gist', 'read:org', 'repo'",
+            "",
+            "Token scopes: 'gist', 'read:org', 'repo', 'workflow'",
+        ]
+        cli.ensure_workflow_scope()
+        self.assertEqual(run.call_args_list[1].args[0], [
+            "gh", "auth", "refresh", "--hostname", "github.com", "--scopes", "workflow"
+        ])
+
+    @patch.object(cli, "_run")
+    def test_existing_workflow_scope_does_not_trigger_refresh(self, run):
+        run.return_value = "Token scopes: 'gist', 'read:org', 'repo', 'workflow'"
+        cli.ensure_workflow_scope()
+        self.assertEqual(run.call_count, 1)
+
     @patch.object(cli.shutil, "which", return_value="/usr/bin/gh")
     @patch.object(cli, "_run")
     def test_create_repo_uses_public_flag_and_verifies_visibility(self, run, _which):
