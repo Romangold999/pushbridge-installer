@@ -48,7 +48,7 @@ class RuntimePortabilityTests(unittest.TestCase):
     def test_workflow_reads_latest_tunnel_url_and_retries_stale_addresses(self):
         source = (ROOT / "runtime/push-bridge.yml").read_text(encoding="utf-8")
         self.assertIn('ref: ${{ github.sha }}', source)
-        self.assertIn('git fetch --quiet --no-tags origin', source)
+        self.assertIn('"git", "fetch", "--quiet", "--no-tags", "origin"', source)
         self.assertIn('FETCH_HEAD:push-bridge/tunnel-url.txt', source)
         self.assertIn('for attempt in range(1, 6)', source)
         self.assertIn('retryable_http = {404, 408, 409, 425, 429, 500, 502, 503, 504}', source)
