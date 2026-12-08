@@ -45,6 +45,20 @@ class RuntimePortabilityTests(unittest.TestCase):
         self.assertIn("- push-bridge/command.json", source)
         self.assertIn("id-token: write", source)
 
+    def test_workflow_reads_latest_tunnel_url_and_retries_stale_addresses(self):
+        source = (ROOT / "runtime/push-bridge.yml").read_text(encoding="utf-8")
+        self.assertIn('ref: ${{ github.sha }}', source)
+        self.assertIn('"git", "fetch", "--quiet", "--no-tags", "origin"', source)
+        self.assertIn('FETCH_HEAD:push-bridge/tunnel-url.txt', source)
+        self.assertIn('for attempt in range(1, 6)', source)
+        self.assertIn('retryable_http = {404, 408, 409, 425, 429, 500, 502, 503, 504}', source)
+
+    def test_tunnel_uses_bidirectional_ssh_keepalive(self):
+        source = (ROOT / "runtime/bridge.py").read_text(encoding="utf-8")
+        self.assertIn('"ServerAliveInterval=15"', source)
+        self.assertIn('"ServerAliveCountMax=4"', source)
+        self.assertIn('"TCPKeepAlive=yes"', source)
+
     def test_runtime_does_not_reference_maintainer_identity_or_legacy_token_file(self):
         for relative in ("runtime/bridge.py", "runtime/setup.py", "runtime/push-bridge.yml"):
             source = (ROOT / relative).read_text(encoding="utf-8")
