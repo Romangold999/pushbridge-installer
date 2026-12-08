@@ -247,7 +247,7 @@ def set_workflow_url(url):
 def tunnel_loop():
  global tunnel_proc
  key=cfg["ssh_key"];kh=cfg["known_hosts"]
- args=["ssh","-n","-T","-i",key,"-o","IdentitiesOnly=yes","-o","UserKnownHostsFile="+kh,"-o","StrictHostKeyChecking=yes","-o","ServerAliveInterval=30","-o","ServerAliveCountMax=3","-o","ExitOnForwardFailure=yes","-R",f"80:127.0.0.1:{PORT}","proxy.tunnl.gg","output=json"]
+ args=["ssh","-n","-T","-i",key,"-o","IdentitiesOnly=yes","-o","UserKnownHostsFile="+kh,"-o","StrictHostKeyChecking=yes","-o","TCPKeepAlive=yes","-o","ServerAliveInterval=15","-o","ServerAliveCountMax=4","-o","ConnectTimeout=20","-o","ExitOnForwardFailure=yes","-R",f"80:127.0.0.1:{PORT}","proxy.tunnl.gg","output=json"]
  while not stop.is_set():
   log("Starting anonymous random-URL tunnl.gg SSH tunnel")
   try:
